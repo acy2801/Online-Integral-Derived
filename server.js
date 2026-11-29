@@ -41,6 +41,22 @@ if (!targetPromptBanner && tableArea) {
     tableArea.appendChild(targetPromptBanner);
 }
 
+let reactionModal = document.getElementById('reaction-modal');
+if (!reactionModal && tableArea) {
+    reactionModal = document.createElement('div');
+    reactionModal.id = 'reaction-modal';
+    reactionModal.style.cssText = 'position:fixed; top:20%; left:50%; transform:translateX(-50%); background:rgba(15,15,25,0.95); border:2px solid var(--neon-pink); box-shadow:0 0 25px var(--neon-pink); border-radius:12px; padding:25px; z-index:1100; display:none; flex-direction:column; align-items:center; text-align:center; font-family:Orbitron,sans-serif;';
+    reactionModal.innerHTML = `
+        <h3 id="reaction-title" style="color:var(--neon-pink); margin-bottom:10px; font-size:1.4rem;">REACTION WINDOW</h3>
+        <p id="reaction-desc" style="color:#fff; font-family:Roboto,sans-serif; margin-bottom:20px; font-size:1rem;"></p>
+        <div style="display:flex; gap:15px;">
+            <button id="btn-use-nuhuh" class="neon-btn join-btn" style="padding:10px 20px;">Play Nuh Uh!</button>
+            <button id="btn-skip-nuhuh" class="neon-btn btn-back" style="padding:10px 20px;">Allow</button>
+        </div>
+    `;
+    document.body.appendChild(reactionModal);
+}
+
 let gameOverModal = document.getElementById('game-over-modal');
 if (!gameOverModal && gameScreen) {
     gameOverModal = document.createElement('div');
@@ -101,7 +117,7 @@ const cardDatabase = [
     { id: 'act_mult', name: '2x MULT', type: 'Action', text: 'Target takes double damage for 1 turn.' },
     { id: 'act_icbm', name: 'ICBM', type: 'Action', text: 'Play ANYTIME. Deal 5 damage to target. Discard whole hand.' },
     { id: 'act_domain', name: 'Domain Expansion (Heal)', type: 'Action', text: 'Gain 3 HP.' },
-    { id: 'rx_nuhuh', name: 'Nuh Uh', type: 'Reaction', text: 'Negate any card effect.' },
+    { id: 'rx_nuhuh', name: 'Nuh Uh', type: 'Reaction', text: 'Play anytime someone plays a card to negate its effect.' },
     { id: 'rx_freespeech', name: 'Free Speech', type: 'Reaction', text: 'Exempt from rehab/shame.' },
     { id: 'rx_breach', name: 'Breach', type: 'Item', text: 'Attacks pierce Armor & cannot be negated.' },
     { id: 'curse_berserk', name: 'Curse: Berserker', type: 'Curse', text: 'Double damage dealt and taken.' }
@@ -145,6 +161,9 @@ let isWaitingForTarget = false;
 let pendingCardToPlay = null;
 let targetTimer = null;
 let targetSecondsLeft = 20;
+
+let pendingReactionAction = null;
+let reactionTimeout = null;
 
 function sanitizeHTML(str) {
     return str.replace(/[&<>'"]/g, 
@@ -327,9 +346,10 @@ function initializeGameHost() {
     addCards('chal_procrastinate', 2);
     addCards('chal_orchestra', 2);
     addCards('item_gen_luck', 2);
+    addCards('rx_nuhuh', 4);
 
     cardDatabase.forEach(c => { 
-        if (!['item_gun','item_bullet','item_50bmg','item_benzene','act_hcl','act_naoh','act_jeremiah','act_dumpster','act_domain_exp','act_range_exp','act_martyrdom','act_heist','item_memosprite','act_reality_check','act_gofish','act_dis_one','item_mace','act_stage','rx_reflection','chal_procrastinate','chal_orchestra','item_gen_luck'].includes(c.id)) {
+        if (!['item_gun','item_bullet','item_50bmg','item_benzene','act_hcl','act_naoh','act_jeremiah','act_dumpster','act_domain_exp','act_range_exp','act_martyrdom','act_heist','item_memosprite','act_reality_check','act_gofish','act_dis_one','item_mace','act_stage','rx_reflection','chal_procrastinate','chal_orchestra','item_gen_luck','rx_nuhuh'].includes(c.id)) {
             addCards(c.id, 1); 
         }
     });
@@ -426,7 +446,6 @@ function checkEliminations(attacker = null) {
 
     players.forEach(p => {
         if (p.hp <= 0 && !p.isRevivedJeremiah) {
-            // Double-check Domain Expansion before kicking player off
             if (tryDomainExpansionRevive(p)) return;
 
             let handToCheck = (p.name === currentPlayerName) ? localHand : (isSinglePlayer && botHands[p.name] ? botHands[p.name] : []);
@@ -436,7 +455,7 @@ function checkEliminations(attacker = null) {
                 let reCard = handToCheck.splice(reIndex, 1)[0];
                 discardPile.push(reCard);
                 if (p.name === currentPlayerName) {
-                    target.handSize = localHand.length;
+                    p.handSize = localHand.length;
                     renderLocalHand();
                 } else {
                     p.handSize--;
@@ -518,7 +537,6 @@ function dealDamage(target, amount, source) {
     target.hp = Math.max(0, target.hp - finalDmg);
     broadcast({ type: 'TRIGGER_SHAKE', targetName: target.name });
 
-    // Activate Domain Expansion BEFORE player is eliminated
     if (target.hp <= 0 && !target.isRevivedJeremiah && !target.isMemosprite) {
         if (tryDomainExpansionRevive(target)) {
             syncState();
@@ -529,10 +547,92 @@ function dealDamage(target, amount, source) {
     checkEliminations(source);
 }
 
+// Helper to check if someone can/will play Nuh Uh before executing a card effect
+function resolveCardWithReactions(p, cardId, cardName, targetName, extraParam, onComplete) {
+    const cardData = cardDatabase.find(c => c.id === cardId);
+    const hasBreach = p.activeCards.includes('rx_breach');
+
+    if (cardId === 'rx_nuhuh') {
+        addSystemLog(`${p.name} played Nuh Uh, but there was nothing to negate!`);
+        discardPile.push(cardData);
+        if (onComplete) onComplete();
+        return;
+    }
+
+    if (!hasBreach) {
+        // 1. Check if a bot holds Nuh Uh and wants to negate the player's card
+        if (isSinglePlayer && p.name === currentPlayerName) {
+            for (let bot of players) {
+                if (bot.name.startsWith("Bot") && (bot.hp > 0 || bot.isRevivedJeremiah)) {
+                    let bHand = botHands[bot.name] || [];
+                    let nuhIdx = bHand.findIndex(c => c.id === 'rx_nuhuh');
+                    if (nuhIdx > -1 && Math.random() < 0.65) {
+                        let nuhCard = bHand.splice(nuhIdx, 1)[0];
+                        bot.handSize--;
+                        discardPile.push(nuhCard);
+                        if (cardData) discardPile.push(cardData);
+                        addSystemLog(`🚫 ${bot.name} played "Nuh Uh!" and negated ${p.name}'s ${cardName}!`);
+                        syncState();
+                        if (onComplete) onComplete();
+                        return;
+                    }
+                }
+            }
+        }
+
+        // 2. Check if local player holds Nuh Uh when another player/bot plays a card
+        if (p.name !== currentPlayerName) {
+            let myNuhIdx = localHand.findIndex(c => c.id === 'rx_nuhuh');
+            if (myNuhIdx > -1) {
+                reactionModal.style.display = 'flex';
+                document.getElementById('reaction-desc').innerText = `${p.name} is playing "${cardName}". Negate it with Nuh Uh? (5s)`;
+
+                let resolved = false;
+                const finishReaction = (negated) => {
+                    if (resolved) return;
+                    resolved = true;
+                    clearTimeout(reactionTimeout);
+                    reactionModal.style.display = 'none';
+
+                    if (negated) {
+                        let idx = localHand.findIndex(c => c.id === 'rx_nuhuh');
+                        if (idx > -1) {
+                            let nuhCard = localHand.splice(idx, 1)[0];
+                            const me = players.find(x => x.name === currentPlayerName);
+                            if (me) me.handSize = localHand.length;
+                            renderLocalHand();
+                            discardPile.push(nuhCard);
+                        }
+                        if (cardData) discardPile.push(cardData);
+                        addSystemLog(`🚫 ${currentPlayerName} played "Nuh Uh!" and completely negated ${p.name}'s ${cardName}!`);
+                        syncState();
+                        if (onComplete) onComplete();
+                    } else {
+                        processCardEffect(p, cardId, targetName, extraParam);
+                        syncState();
+                        if (onComplete) onComplete();
+                    }
+                };
+
+                document.getElementById('btn-use-nuhuh').onclick = () => finishReaction(true);
+                document.getElementById('btn-skip-nuhuh').onclick = () => finishReaction(false);
+                reactionTimeout = setTimeout(() => finishReaction(false), 5000);
+                return;
+            }
+        }
+    } else {
+        addSystemLog(`⚡ Breach active: ${p.name}'s ${cardName} cannot be negated by Nuh Uh!`);
+    }
+
+    processCardEffect(p, cardId, targetName, extraParam);
+    syncState();
+    if (onComplete) onComplete();
+}
+
 function processCardEffect(p, cardId, targetName, extraParam = null) {
     const target = targetName ? players.find(x => x.name === targetName) : (players.find(x => x.name !== p.name && x.hp > 0) || p);
     const cardData = cardDatabase.find(c => c.id === cardId);
-    if (cardData && !['act_dumpster','act_gofish','act_dis_one','item_gun','rx_reflection','item_50bmg','chal_procrastinate','chal_orchestra','item_memosprite','act_jeremiah'].includes(cardId)) discardPile.push(cardData);
+    if (cardData && !['act_dumpster','act_gofish','act_dis_one','item_gun','rx_reflection','item_50bmg','chal_procrastinate','chal_orchestra','item_memosprite','act_jeremiah','rx_nuhuh'].includes(cardId)) discardPile.push(cardData);
 
     if (['Item', 'Curse', 'Trap'].includes(cardData?.type) && cardId !== 'rx_breach' && cardId !== 'item_memosprite' && cardId !== 'item_mace' && cardId !== 'item_gun' && cardId !== 'rx_reflection' && cardId !== 'item_50bmg' && cardId !== 'act_martyrdom' && cardId !== 'item_gen_luck' && cardId !== 'act_hcl' && cardId !== 'act_naoh') {
         p.activeCards.push(cardId);
@@ -809,7 +909,7 @@ function runBotTurn(bot) {
 
     botTurnInProgress = true;
     if (bot.isMemosprite) {
-        addSystemLog(`${bot.name} takes its turn!`);
+        addSystemLog(`${bot.name} takes its turn...`);
         setTimeout(() => {
             if (gameEnded) return;
             let validTargets = players.filter(x => x.name !== bot.name && (x.hp > 0 || x.isRevivedJeremiah));
@@ -817,12 +917,13 @@ function runBotTurn(bot) {
             dealDamage(randomTarget, 1, bot);
             botTurnInProgress = false;
             if (!gameEnded) advanceTurn();
-        }, 1000);
+        }, 3000);
         return;
     }
 
     addSystemLog(`${bot.name} (AI) is thinking...`);
 
+    // Slower AI draw & think phase (3.5 seconds)
     setTimeout(() => {
         if (!isHost || gameEnded) {
             botTurnInProgress = false;
@@ -831,14 +932,18 @@ function runBotTurn(bot) {
 
         drawCardForHostPlayer(bot.name, 1);
         
+        // Slower AI play decision phase (3.5 seconds)
         setTimeout(() => {
             if (gameEnded) {
                 botTurnInProgress = false;
                 return;
             }
             let hand = botHands[bot.name];
-            if (hand && hand.length > 0) {
-                let cardIdx = Math.floor(Math.random() * hand.length);
+            // Filter out Nuh Uh so bots keep it for reactions rather than wasting it on their turn
+            let playableIndices = hand.map((c, idx) => c.id !== 'rx_nuhuh' ? idx : -1).filter(idx => idx !== -1);
+
+            if (hand && playableIndices.length > 0) {
+                let cardIdx = playableIndices[Math.floor(Math.random() * playableIndices.length)];
                 let card = hand.splice(cardIdx, 1)[0];
                 bot.handSize--;
 
@@ -847,13 +952,19 @@ function runBotTurn(bot) {
 
                 addSystemLog(`${bot.name} plays ${card.name}!`);
                 document.getElementById('top-discard-card').innerHTML = `<h4>${card.name}</h4>`;
-                processCardEffect(bot, card.id, randomTarget.name);
+
+                resolveCardWithReactions(bot, card.id, card.name, randomTarget.name, null, () => {
+                    botTurnInProgress = false;
+                    if (!gameEnded) advanceTurn();
+                });
+            } else {
+                addSystemLog(`${bot.name} passes.`);
+                syncState();
+                botTurnInProgress = false;
+                if (!gameEnded) advanceTurn();
             }
-            syncState();
-            botTurnInProgress = false;
-            if (!gameEnded) advanceTurn();
-        }, 1200);
-    }, 1500);
+        }, 3500);
+    }, 3500);
 }
 
 function handleIncomingData(data, senderConn) {
@@ -932,27 +1043,27 @@ function handleIncomingData(data, senderConn) {
         if (!p || (p.hp <= 0 && !p.isRevivedJeremiah)) return;
 
         const currentTurnPlayer = players[turnIndex];
-        if (data.cardId !== 'act_icbm' && currentTurnPlayer.name !== p.name) return;
+        if (data.cardId !== 'act_icbm' && data.cardId !== 'rx_nuhuh' && currentTurnPlayer.name !== p.name) return;
 
         p.handSize--;
         addSystemLog(`${data.name} played ${data.cardName}`);
         document.getElementById('top-discard-card').innerHTML = `<h4>${data.cardName}</h4>`;
-        processCardEffect(p, data.cardId, data.target, data.extraParam);
-        syncState();
 
-        if (!gameEnded && data.cardId !== 'act_icbm' && currentTurnPlayer.name === p.name) {
-            if (p.extraTurnPending) {
-                p.extraTurnPending = false;
-                addSystemLog(`${p.name} takes their extra turn!`);
-                if (p.name === currentPlayerName) {
-                    startMyTurn();
-                } else if (isHost && p.name.startsWith("Bot")) {
-                    runBotTurn(p);
+        resolveCardWithReactions(p, data.cardId, data.cardName, data.target, data.extraParam, () => {
+            if (!gameEnded && data.cardId !== 'act_icbm' && data.cardId !== 'rx_nuhuh' && currentTurnPlayer.name === p.name) {
+                if (p.extraTurnPending) {
+                    p.extraTurnPending = false;
+                    addSystemLog(`${p.name} takes their extra turn!`);
+                    if (p.name === currentPlayerName) {
+                        startMyTurn();
+                    } else if (isHost && p.name.startsWith("Bot")) {
+                        runBotTurn(p);
+                    }
+                } else {
+                    advanceTurn();
                 }
-            } else {
-                advanceTurn();
             }
-        }
+        });
     }
 
     if (data.type === 'DISCARD_CARD' && isHost) {
@@ -1035,9 +1146,12 @@ btnPlay.addEventListener('click', () => {
     const me = players.find(p => p.name === currentPlayerName);
     if (!me || (me.hp <= 0 && !me.isRevivedJeremiah)) return;
 
+    if (card.id === 'rx_nuhuh') {
+        return alert("Nuh Uh is a reaction card! Wait until an opponent plays a card to use it.");
+    }
+
     if (card.id !== 'act_icbm' && !isMyTurn) return alert("Not your turn!");
 
-    // Challenge cards apply to everyone else automatically (no single target selection needed)
     const needsTarget = ['item_gun', 'item_50bmg', 'act_hcl', 'act_naoh', 'act_icbm', 'act_67', 'act_boat', 'act_johnny', 'act_mult', 'act_heist', 'act_dis_one', 'item_mace', 'act_martyrdom'].includes(card.id);
 
     if (needsTarget) {
