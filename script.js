@@ -1,220 +1,152 @@
-/* UNO-Style Color Palette */
-:root {
-    --uno-red: #ED1C24;
-    --uno-blue: #0072BC;
-    --uno-yellow: #FFF200;
-    --uno-green: #39B54A;
-    --bg-dark: #1a1a1a;
-    --text-light: #ffffff;
+// --- DOM Elements ---
+const lobbyScreen = document.getElementById('lobby-screen');
+const btnJoinRoom = document.getElementById('btn-join-room');
+const playerNameInput = document.getElementById('player-name');
+const roomCodeInput = document.getElementById('room-code-input');
+const lobbyError = document.getElementById('lobby-error');
+
+const chatForm = document.getElementById('chat-form');
+const chatInput = document.getElementById('chat-input');
+const chatHistory = document.getElementById('chat-history');
+const logMessages = document.getElementById('log-messages');
+
+// --- Game State & Networking ---
+let currentPlayerName = "";
+let currentRoomCode = "";
+let peer; 
+let isHost = false;
+let hostConnection = null; // Used if you are a client joining a host
+let clientConnections = []; // Used if you are the host to track players
+
+// --- Lobby Logic ---
+btnJoinRoom.addEventListener('click', () => {
+    const name = playerNameInput.value.trim();
+    const room = roomCodeInput.value.trim().toUpperCase();
+
+    if (name === "" || room === "") {
+        showError("Please enter a name and room code.");
+        return;
+    }
+
+    currentPlayerName = name;
+    currentRoomCode = `TAANK-${room}`; // Prefix to avoid global ID collisions
+    
+    btnJoinRoom.innerText = "Connecting...";
+    btnJoinRoom.disabled = true;
+
+    // Initialize PeerJS
+    peer = new Peer(currentRoomCode); // Try to claim the room code as a Host
+
+    // If the ID is successfully claimed, YOU are the Host
+    peer.on('open', (id) => {
+        isHost = true;
+        startGameUI();
+        addSystemLog(`Room created. You are the Host. Waiting for players...`);
+        
+        // Listen for other players joining
+        peer.on('connection', (conn) => {
+            clientConnections.push(conn);
+            
+            conn.on('open', () => {
+                // When a client connects, they send their name
+                conn.on('data', (data) => {
+                    handleIncomingData(data, conn);
+                });
+            });
+        });
+    });
+
+    // If the ID is already taken, YOU are a Client joining the Host
+    peer.on('error', (err) => {
+        if (err.type === 'unavailable-id') {
+            // Re-initialize as a client with a random ID
+            peer = new Peer();
+            peer.on('open', (id) => {
+                isHost = false;
+                // Connect to the Host's room code
+                hostConnection = peer.connect(currentRoomCode);
+                
+                hostConnection.on('open', () => {
+                    startGameUI();
+                    // Tell the host your name
+                    hostConnection.send({ type: 'JOIN', name: currentPlayerName });
+                });
+
+                hostConnection.on('data', (data) => {
+                    handleIncomingData(data);
+                });
+            });
+        } else {
+            showError("Network error. Try again.");
+            btnJoinRoom.innerText = "Create / Join Room";
+            btnJoinRoom.disabled = false;
+        }
+    });
+});
+
+function startGameUI() {
+    lobbyScreen.style.display = "none";
+    addSystemLog(`Welcome ${currentPlayerName}! You joined room: ${currentRoomCode.replace('TAANK-', '')}`);
 }
 
-body {
-    font-family: 'Roboto', sans-serif;
-    background-color: var(--bg-dark);
-    color: var(--text-light);
-    margin: 0;
-    display: flex;
-    flex-direction: column;
-    height: 100vh;
-    overflow: hidden;
+function showError(msg) {
+    lobbyError.innerText = msg;
+    lobbyError.style.display = "block";
 }
 
-h1, h2, h3, h4 {
-    font-weight: 900;
+// --- Networking Functions ---
+// Send data to everyone (Host broadcasts to clients, Clients send to Host)
+function broadcast(data) {
+    if (isHost) {
+        clientConnections.forEach(conn => conn.send(data));
+        handleIncomingData(data); // Host runs the action locally too
+    } else if (hostConnection) {
+        hostConnection.send(data);
+    }
 }
 
-/* --- LOBBY SCREEN --- */
-#lobby-screen {
-    position: fixed;
-    top: 0; left: 0; width: 100%; height: 100%;
-    background-color: var(--uno-red);
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    z-index: 1000;
+// Handle incoming data packets
+function handleIncomingData(data, senderConn) {
+    if (data.type === 'JOIN' && isHost) {
+        addSystemLog(`${data.name} has joined the game!`);
+        // Host tells all other clients about the new player
+        broadcast({ type: 'SYSTEM_LOG', msg: `${data.name} has joined the game!` });
+    }
+    
+    if (data.type === 'SYSTEM_LOG' && !isHost) {
+        addSystemLog(data.msg);
+    }
+
+    if (data.type === 'CHAT') {
+        const chatBubble = document.createElement('p');
+        chatBubble.innerHTML = `<strong>${data.name}:</strong> ${data.message}`;
+        chatHistory.appendChild(chatBubble);
+        chatHistory.scrollTop = chatHistory.scrollHeight;
+
+        // If you are the host, forward this chat to everyone else
+        if (isHost && senderConn) {
+            clientConnections.forEach(conn => {
+                if (conn !== senderConn) conn.send(data);
+            });
+        }
+    }
 }
 
-.lobby-box {
-    background: white;
-    color: black;
-    padding: 40px;
-    border-radius: 20px;
-    text-align: center;
-    box-shadow: 0 10px 30px rgba(0,0,0,0.5);
-    border: 8px solid var(--uno-yellow);
+// --- Chat Logic ---
+chatForm.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const message = chatInput.value.trim();
+    if (message === "") return;
+
+    // Send chat packet
+    broadcast({ type: 'CHAT', name: currentPlayerName, message: message });
+    chatInput.value = "";
+});
+
+// Helper function for system logs
+function addSystemLog(text) {
+    const logItem = document.createElement('li');
+    logItem.innerHTML = `<em>System: ${text}</em>`;
+    logMessages.appendChild(logItem);
+    logMessages.scrollTop = logMessages.scrollHeight;
 }
-
-.lobby-box input, .lobby-box button {
-    display: block;
-    width: 90%;
-    margin: 15px auto;
-    padding: 15px;
-    font-size: 18px;
-    font-weight: bold;
-    border-radius: 10px;
-}
-
-.lobby-box button {
-    background-color: var(--uno-blue);
-    color: white;
-    border: none;
-    cursor: pointer;
-    text-transform: uppercase;
-}
-
-.lobby-box button:hover { background-color: var(--uno-green); }
-
-/* --- MAIN GAME LAYOUT --- */
-header {
-    background-color: var(--uno-red);
-    padding: 10px 20px;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    border-bottom: 5px solid var(--uno-yellow);
-}
-
-header h1 { margin: 0; font-size: 24px; font-style: italic; }
-
-.main-layout {
-    display: grid;
-    grid-template-columns: 3fr 1fr;
-    flex: 1;
-    overflow: hidden;
-}
-
-#game-container {
-    display: flex;
-    flex-direction: column;
-    overflow-y: auto;
-    padding-bottom: 20px;
-}
-
-/* --- CARDS & ZONES --- */
-.player-zone {
-    background: rgba(255,255,255,0.1);
-    margin: 10px;
-    padding: 10px;
-    border-radius: 10px;
-    border-left: 5px solid var(--uno-blue);
-}
-
-#center-board {
-    display: flex;
-    justify-content: space-around;
-    padding: 20px;
-    background: radial-gradient(circle, #333 0%, var(--bg-dark) 100%);
-    border-bottom: 2px solid #444;
-}
-
-.card {
-    background-color: white;
-    color: black;
-    border: 8px solid var(--uno-red);
-    border-radius: 15px;
-    padding: 15px;
-    width: 150px;
-    min-width: 150px;
-    height: 220px;
-    display: inline-block;
-    margin: 10px;
-    box-shadow: 2px 5px 10px rgba(0,0,0,0.3);
-    vertical-align: top;
-    cursor: pointer;
-    transition: transform 0.2s;
-    white-space: normal; /* Allows text inside the card to wrap */
-    word-wrap: break-word;
-    overflow-y: auto; /* Adds a scrollbar to the card if text is too long */
-}
-
-.card:hover {
-    transform: translateY(-10px);
-    border-color: var(--uno-yellow);
-}
-
-.card h4 {
-    margin: 0 0 10px 0;
-    text-transform: uppercase;
-    text-align: center;
-}
-
-#my-hand {
-    padding: 0 10px;
-}
-
-#hand-cards-list {
-    list-style: none;
-    padding: 0;
-    display: flex;
-    overflow-x: auto; /* Allows scrolling left/right through your hand */
-    white-space: nowrap; /* Keeps all cards in a single horizontal line */
-}
-
-/* --- SIDEBAR (LOGS & CHAT) --- */
-#sidebar {
-    background: #222;
-    border-left: 5px solid var(--uno-green);
-    display: flex;
-    flex-direction: column;
-    overflow: hidden;
-}
-
-#action-log, #chat-system {
-    flex: 1;
-    padding: 10px;
-    overflow-y: auto;
-    display: flex;
-    flex-direction: column;
-}
-
-#log-messages {
-    padding-left: 15px;
-}
-
-#chat-system { border-top: 2px solid #444; }
-
-#chat-history {
-    flex: 1;
-    overflow-y: auto;
-    margin-bottom: 10px;
-}
-
-#chat-form {
-    display: flex;
-    margin-top: auto;
-}
-
-#chat-input {
-    flex: 1;
-    padding: 10px;
-    border-radius: 5px 0 0 5px;
-    border: none;
-    font-family: 'Roboto', sans-serif;
-}
-
-#btn-send-chat {
-    background: var(--uno-green);
-    color: white;
-    border: none;
-    font-weight: bold;
-    padding: 10px;
-    cursor: pointer;
-    border-radius: 0 5px 5px 0;
-}
-
-/* Game Controls */
-#game-controls {
-    padding: 10px;
-}
-
-#game-controls button {
-    background: var(--uno-blue);
-    color: white;
-    border: none;
-    padding: 15px;
-    margin: 5px;
-    font-weight: bold;
-    border-radius: 8px;
-    cursor: pointer;
-}
-#game-controls button:hover { background: var(--uno-yellow); color: black; }
