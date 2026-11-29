@@ -64,8 +64,8 @@ const cardDatabase = [
     { id: 'act_67', name: '67', type: 'Action', text: 'Target HP becomes 6. Your HP becomes 7.' },
     { id: 'act_boat', name: 'Boat of Shame', type: 'Action', text: 'Target speaks in Park terms or loses 2 HP.' },
     { id: 'act_compass', name: 'The Lost Compass', type: 'Action', text: 'Shuffle all placed cards.' },
-    { id: 'act_hcl', name: 'HCl', type: 'Action', text: 'Place in front of target. Deal 3 DMG at end of their turn.' },
-    { id: 'act_naoh', name: 'NaOH', type: 'Action', text: 'Place in front of target. Deal 3 DMG at end of their turn.' },
+    { id: 'act_hcl', name: 'HCl', type: 'Action', text: 'Place in front of target. Neutralizes NaOH. Deals 3 DMG at end of turn.' },
+    { id: 'act_naoh', name: 'NaOH', type: 'Action', text: 'Place in front of target. Neutralizes HCl. Deals 3 DMG at end of turn.' },
     { id: 'act_jeremiah', name: 'Jeremiah', type: 'Action', text: 'Revive dead player with 0 HP (Loyal to owner, will not attack owner).' },
     { id: 'act_dumpster', name: 'Dumpster Dive', type: 'Action', text: 'Take a card from top 10 of discard pile.' },
     { id: 'act_domain_exp', name: 'Domain Expansion', type: 'Action', text: 'Passive hand: If held when you die, revive with 5 HP & draw 2.' },
@@ -86,7 +86,7 @@ const cardDatabase = [
     { id: 'act_domain', name: 'Domain Expansion (Heal)', type: 'Action', text: 'Gain 3 HP.' },
     { id: 'rx_nuhuh', name: 'Nuh Uh', type: 'Reaction', text: 'Negate any card effect.' },
     { id: 'rx_freespeech', name: 'Free Speech', type: 'Reaction', text: 'Exempt from rehab/shame.' },
-    { id: 'rx_breach', name: 'Breach', type: 'Item', text: 'Attacks pierce Armor & cannot be negated.' },
+    { id: 'rx_breach', name: 'Item', text: 'Attacks pierce Armor & cannot be negated.' },
     { id: 'curse_berserk', name: 'Curse: Berserker', type: 'Curse', text: 'Double damage dealt and taken.' }
 ];
 
@@ -430,7 +430,6 @@ function checkEliminations(attacker = null) {
 function dealDamage(target, amount, source) {
     if (!target || target.hp <= 0) return;
 
-    // Jeremiah loyalty check: Jeremiah has 0 HP and is loyal to owner, cannot attack owner
     if (target.isRevivedJeremiah && source && source.name === target.ownerName) {
         addSystemLog(`🛡️ Jeremiah is loyal to ${target.ownerName} and refuses to take damage from them!`);
         return;
@@ -479,7 +478,7 @@ function processCardEffect(p, cardId, targetName, extraParam = null) {
     const cardData = cardDatabase.find(c => c.id === cardId);
     if (cardData && !['act_dumpster','act_gofish','act_dis_one','item_gun','rx_reflection','item_50bmg','chal_procrastinate','chal_orchestra'].includes(cardId)) discardPile.push(cardData);
 
-    if (['Item', 'Curse', 'Trap'].includes(cardData?.type) && cardId !== 'rx_breach' && cardId !== 'item_memosprite' && cardId !== 'item_mace' && cardId !== 'item_gun' && cardId !== 'rx_reflection' && cardId !== 'item_50bmg' && cardId !== 'act_martyrdom' && cardId !== 'item_gen_luck') {
+    if (['Item', 'Curse', 'Trap'].includes(cardData?.type) && cardId !== 'rx_breach' && cardId !== 'item_memosprite' && cardId !== 'item_mace' && cardId !== 'item_gun' && cardId !== 'rx_reflection' && cardId !== 'item_50bmg' && cardId !== 'act_martyrdom' && cardId !== 'item_gen_luck' && cardId !== 'act_hcl' && cardId !== 'act_naoh') {
         p.activeCards.push(cardId);
     }
     if (cardId === 'rx_breach') p.activeCards.push(cardId);
@@ -528,7 +527,6 @@ function processCardEffect(p, cardId, targetName, extraParam = null) {
         case 'chal_procrastinate':
         case 'chal_orchestra':
             if (target) {
-                // Check if target has Generational Luck active in front of them
                 if (target.activeCards.includes('item_gen_luck')) {
                     addSystemLog(`🍀 Generational Luck: ${target.name} is immune to Challenge cards!`);
                     break;
@@ -570,14 +568,30 @@ function processCardEffect(p, cardId, targetName, extraParam = null) {
             break;
         case 'act_hcl': 
             if(target) {
-                target.delayedChemicals.push({ name: 'HCl', dmg: 3, source: p.name });
-                addSystemLog(`${p.name} placed HCl in front of ${target.name}. Triggers at end of their turn!`);
+                // Check if target already has NaOH in delayedChemicals -> neutralize both!
+                let naohIndex = target.delayedChemicals.findIndex(ch => ch.name === 'NaOH');
+                if (naohIndex > -1) {
+                    target.delayedChemicals.splice(naohIndex, 1);
+                    discardPile.push(cardDatabase.find(c => c.id === 'act_naoh'));
+                    addSystemLog(`🧪 Neutralization! HCl met NaOH in front of ${target.name}. Both chemicals neutralized and discarded!`);
+                } else {
+                    target.delayedChemicals.push({ name: 'HCl', dmg: 3, source: p.name });
+                    addSystemLog(`${p.name} placed HCl in front of ${target.name}. Triggers at end of their turn!`);
+                }
             }
             break;
         case 'act_naoh': 
             if(target) {
-                target.delayedChemicals.push({ name: 'NaOH', dmg: 3, source: p.name });
-                addSystemLog(`${p.name} placed NaOH in front of ${target.name}. Triggers at end of their turn!`);
+                // Check if target already has HCl in delayedChemicals -> neutralize both!
+                let hclIndex = target.delayedChemicals.findIndex(ch => ch.name === 'HCl');
+                if (hclIndex > -1) {
+                    target.delayedChemicals.splice(hclIndex, 1);
+                    discardPile.push(cardDatabase.find(c => c.id === 'act_hcl'));
+                    addSystemLog(`🧪 Neutralization! NaOH met HCl in front of ${target.name}. Both chemicals neutralized and discarded!`);
+                } else {
+                    target.delayedChemicals.push({ name: 'NaOH', dmg: 3, source: p.name });
+                    addSystemLog(`${p.name} placed NaOH in front of ${target.name}. Triggers at end of their turn!`);
+                }
             }
             break;
         case 'act_dumpster':
@@ -597,9 +611,9 @@ function processCardEffect(p, cardId, targetName, extraParam = null) {
             break;
         case 'act_jeremiah':
             if (target && target.hp <= 0) {
-                target.hp = 0; // Jeremiah has 0 HP
+                target.hp = 0; 
                 target.isRevivedJeremiah = true;
-                target.ownerName = p.name; // Loyal to owner
+                target.ownerName = p.name; 
                 addSystemLog(`✨ Jeremiah played by ${p.name}! ${target.name} revived with 0 HP (Loyal to ${p.name}, draws 2)!`);
                 drawCardForHostPlayer(target.name, 2);
             } else {
@@ -767,7 +781,6 @@ function handleIncomingData(data, senderConn) {
         updateLocalStats();
         
         const currentTurnPlayer = players[turnIndex];
-        // Jeremiah takes turn right after owner
         if (currentTurnPlayer && currentTurnPlayer.hp <= 0 && !currentTurnPlayer.isRevivedJeremiah) {
             if (isHost) advanceTurn();
             return;
@@ -877,11 +890,9 @@ function advanceTurn() {
 
     let attempts = 0;
     do {
-        // If the previous player was an owner of a resurrected Jeremiah, make Jeremiah take turn right after!
         let currentP = players[turnIndex];
         let jeremiahRevived = players.find(x => x.isRevivedJeremiah && x.ownerName === currentP.name && (x.hp > 0 || x.hp === 0));
         
-        // If Jeremiah hasn't taken their turn yet right after owner, jump to Jeremiah
         if (jeremiahRevived && turnIndex !== players.indexOf(jeremiahRevived) && attempts === 0) {
             turnIndex = players.indexOf(jeremiahRevived);
             break;
@@ -1066,7 +1077,7 @@ function updateLocalStats() {
     document.getElementById('my-hp').innerText = me.isRevivedJeremiah ? '0 HP (Loyal)' : (me.hp <= 0 ? 'ELIMINATED' : me.hp);
     
     let boardHTML = me.activeCards.map(c => `<span class="mini-card">${cardDatabase.find(x => x.id === c)?.name || c}</span>`).join(' ');
-    let chemHTML = me.delayedChemicals.map(ch => `<span class="mini-card" style="color:#d60047; font-weight:bold;">${ch.name} (3)</span>`).join('</u>').join(' ') || '';
+    let chemHTML = me.delayedChemicals.map(ch => `<span class="mini-card" style="color:#d60047; font-weight:bold;">${ch.name} (3)</span>`).join(' ') || '';
     
     document.getElementById('my-active-board').innerHTML = (boardHTML || chemHTML) ? (boardHTML + ' ' + chemHTML) : `<p><em>Empty board</em></p>`;
 }
