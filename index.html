@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Integral Derived </title>
     <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Roboto:wght@300;400;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="style.css?v=3">
+    <link rel="stylesheet" href="style.css?v=5">
 
 </head>
 <body>
@@ -119,19 +119,20 @@
                 </div>
             </div>
             
-            <div class="panel chat-panel">
+            <div class="panel chat-panel" id="chat-panel">
                 <h3 class="panel-header">Text Chat</h3>
-                <div id="chat-history"></div>
+                <div id="chat-history" role="log" aria-label="Chat messages"></div>
                 <form id="chat-form">
-                    <input type="text" id="chat-input" placeholder="trash talk other players..." autocomplete="off" maxlength="100">
+                    <input type="text" id="chat-input" placeholder="Type a message…" aria-label="Chat message" enterkeyhint="send" autocomplete="off" maxlength="100">
                     <button type="submit" id="btn-send-chat">Send</button>
                 </form>
             </div>
         </div>
+        <button id="chat-toggle" type="button" aria-controls="chat-panel" aria-expanded="false">💬 Chat</button>
 
     </div>
 
-    <script src="network.js?v=3"></script>
-    <script src="script.js?v=3"></script>
+    <script src="network.js?v=5"></script>
+    <script src="script.js?v=5"></script>
 </body>
 </html>

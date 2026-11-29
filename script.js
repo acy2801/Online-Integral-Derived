@@ -25,6 +25,32 @@ const lobbyWaitingMsg = document.getElementById('lobby-waiting-msg');
 const chatForm = document.getElementById('chat-form');
 const chatInput = document.getElementById('chat-input');
 const chatHistory = document.getElementById('chat-history');
+const chatToggle = document.getElementById('chat-toggle');
+let chatDrawerOpen = false;
+function setChatDrawer(open) {
+    chatDrawerOpen = open;
+    if (open) gameScreen.classList.add('chat-open');
+    else gameScreen.classList.remove('chat-open');
+    chatToggle.textContent = open ? '✕ Close chat' : '💬 Chat';
+    chatToggle.setAttribute?.('aria-expanded', String(open));
+    if (open) chatHistory.scrollTop = chatHistory.scrollHeight;
+    else if (document.activeElement === chatInput) chatInput.blur();
+}
+chatToggle.addEventListener('click', () => setChatDrawer(!chatDrawerOpen));
+// iOS/Android keyboards can reduce the visual viewport without resizing the layout viewport.
+function fitChatViewport() {
+    const viewport = window.visualViewport;
+    if (!viewport || !document.documentElement) return;
+    const offset = Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop);
+    document.documentElement.style.setProperty('--chat-keyboard-offset', `${offset}px`);
+    document.documentElement.style.setProperty('--chat-visible-height', `${viewport.height}px`);
+}
+if (window.visualViewport) {
+    window.visualViewport.addEventListener('resize', fitChatViewport);
+    window.visualViewport.addEventListener('scroll', fitChatViewport);
+    fitChatViewport();
+}
+
 const logMessages = document.getElementById('log-messages');
 const opponentsGrid = document.getElementById('opponents-grid');
 const handCardsList = document.getElementById('hand-cards-list');
@@ -201,7 +227,8 @@ function describeError(err) {
         case 'peer-unavailable': return 'Room not found or host disconnected. Check the code and make sure the host created the lobby.';
         case 'unavailable-id': return 'Room code already in use. Try another code.';
         case 'invalid-id': return 'Use 1–10 letters, numbers or hyphens.';
-        case 'library': return err.message;
+        case 'library':
+        case 'hosting': return err.message;
         case 'room-full': return 'This room is full or already connected.';
         default: return `Connection failed (${err?.type || 'network'}). ${err?.message || 'Check your internet connection and retry.'}`;
     }
@@ -233,7 +260,7 @@ async function connectRoom(role) {
     const button = host ? btnCreateRoom : btnJoinRoom;
     button.innerText = host ? 'Creating...' : 'Connecting...'; button.disabled = true;
     status('Connecting to multiplayer service...');
-    connectionTimer = setTimeout(() => fail('Connection timed out. Check the code and network. If using GitHub Pages, try the relay-hosted version.'), 25000);
+    connectionTimer = setTimeout(() => fail('Connection timed out. Check the code and network. Check the web service health page and retry.'), 50000);
     try {
         const candidate = await window.createGamePeer(host ? currentRoomCode : undefined);
         if (!valid()) {candidate.destroy(); return;}
@@ -311,6 +338,7 @@ function launchGameUI() {
 }
 
 function returnToLobby() {
+    setChatDrawer(false);
     cleanupNetwork(); status(''); isMyTurn = false; turnIndex = 0;
     gameScreen.style.display = "none";
     lobbyScreen.style.display = "flex";
