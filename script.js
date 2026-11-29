@@ -1,3 +1,6 @@
+// ==========================================
+// DOM ELEMENTS & VIEWS
+// ==========================================
 const lobbyScreen = document.getElementById('lobby-screen');
 const gameScreen = document.getElementById('game-screen');
 
@@ -41,6 +44,9 @@ const interruptBanner = document.createElement('div');
 interruptBanner.style.cssText = "display:none; position:fixed; top:10%; left:50%; transform:translateX(-50%); background:var(--neon-pink); padding:15px 30px; border-radius:10px; z-index:2000; color:white; font-family:'Orbitron', sans-serif; box-shadow:0 0 20px var(--neon-pink); transition: 0.3s;";
 document.body.appendChild(interruptBanner);
 
+// ==========================================
+// CARD DATABASE (No 'differentiate' references)
+// ==========================================
 const cardDatabase = [
     { id: 'item_gun', name: 'Gun', type: 'Item', text: 'Place. Once per turn, shoot a Bullet for 4 DMG.' },
     { id: 'item_bullet', name: 'Bullet', type: 'Item', text: 'Take another turn. Can be shot with a Gun for 4 DMG.' },
@@ -51,11 +57,11 @@ const cardDatabase = [
     { id: 'act_67', name: '67', type: 'Action', text: 'Target HP becomes 6. Your HP becomes 7.' },
     { id: 'act_boat', name: 'Boat of Shame', type: 'Action', text: 'Target speaks in Park terms or loses 2 HP.' },
     { id: 'act_compass', name: 'The Lost Compass', type: 'Action', text: 'Shuffle all placed cards.' },
-    { id: 'act_hcl', name: 'HCl', type: 'Action', text: 'Deal 3 acid damage.' },
-    { id: 'act_naoh', name: 'NaOH', type: 'Action', text: 'Deal 3 alkaline damage.' },
+    { id: 'act_hcl', name: 'HCl', type: 'Action', text: 'Place in front of target. Deal 3 DMG at end of their turn.' },
+    { id: 'act_naoh', name: 'NaOH', type: 'Action', text: 'Place in front of target. Deal 3 DMG at end of their turn.' },
     { id: 'act_johnny', name: 'Johnny', type: 'Action', text: 'Target takes 1 damage per turn for 4 turns.' },
     { id: 'act_mult', name: '2x MULT', type: 'Action', text: 'Target takes double damage for 1 turn.' },
-    { id: 'act_icbm', name: 'ICBM', type: 'Action', text: 'Deal 4 damage. Discard hand.' },
+    { id: 'act_icbm', name: 'ICBM', type: 'Action', text: 'Play ANYTIME. Deal 5 damage to target. Discard whole hand.' },
     { id: 'act_domain', name: 'Domain Expansion', type: 'Action', text: 'Gain 3 HP.' },
     { id: 'chal_procrastinate', name: 'Procrastination', type: 'Challenge', text: 'Do annotations? If No: Take 3 damage.' },
     { id: 'rx_nuhuh', name: 'Nuh Uh', type: 'Reaction', text: 'Negate any card effect.' },
@@ -91,7 +97,7 @@ let hostConnection = null;
 let clientConnections = []; 
 
 let players = []; 
-let botHands = {}; // stores bot hand arrays
+let botHands = {}; 
 let mainDeck = [];
 let eventDeck = [];
 let localHand = [];
@@ -100,10 +106,6 @@ let isMyTurn = false;
 let selectedCardIndex = null;
 let activeEvent = null;
 let electionVotes = {};
-
-let pendingAction = null;
-let interruptTimerId = null;
-let globalModifiers = { suddenDeath: false, scheduleExtended: false };
 
 // NAVIGATION
 btnGotoHost.addEventListener('click', () => {
@@ -210,7 +212,7 @@ btnStartGame.addEventListener('click', () => {
 function createPlayer(name) {
     return { 
         name: name, hp: 10, handSize: 0, activeCards: [], isSkipped: false, 
-        cardsPlayedThisTurn: 0, delayedAttacks: [], 
+        cardsPlayedThisTurn: 0, delayedAttacks: [], delayedChemicals: [], 
         status: { armor: 0, doubleDmg: false, johnny: 0, potato: 0 }
     };
 }
@@ -235,7 +237,7 @@ function broadcast(data) {
     }
 }
 
-// DECK SETUP (Includes Guns & 5 Bullets)
+// DECK SETUP (Includes Guns & 5 Bullets, 2 Starting Cards)
 function initializeGameHost() {
     const addCards = (id, count) => { for(let i=0; i<count; i++) mainDeck.push(cardDatabase.find(c => c.id === id)); };
     
@@ -322,9 +324,8 @@ function dealDamage(target, amount, source) {
 
 function processCardEffect(p, cardId, targetName) {
     const target = targetName ? players.find(x => x.name === targetName) : (players.find(x => x.name !== p.name) || p);
-    const cardData = cardDatabase.find(c => c.id === cardId);
 
-    if (['Item', 'Curse', 'Trap'].includes(cardData.type) && cardId !== 'rx_breach') p.activeCards.push(cardId);
+    if (['Item', 'Curse', 'Trap'].includes(cardDatabase.find(c => c.id === cardId)?.type) && cardId !== 'rx_breach') p.activeCards.push(cardId);
     if (cardId === 'rx_breach') p.activeCards.push(cardId);
     if (cardId === 'item_armor') p.status.armor = 2;
 
@@ -341,10 +342,31 @@ function processCardEffect(p, cardId, targetName) {
                 p.isSkipped = false;
             }
             break;
-        case 'act_line': players.forEach(t => dealDamage(t, 1, p)); break;
         case 'act_hcl': 
-        case 'act_naoh': if(target) dealDamage(target, 3, p); break;
-        case 'act_icbm': if(target) dealDamage(target, 4, p); break;
+            if(target) {
+                target.delayedChemicals.push({ name: 'HCl', dmg: 3, source: p.name });
+                addSystemLog(`${p.name} placed HCl in front of ${target.name}. Triggers at end of their turn!`);
+            }
+            break;
+        case 'act_naoh': 
+            if(target) {
+                target.delayedChemicals.push({ name: 'NaOH', dmg: 3, source: p.name });
+                addSystemLog(`${p.name} placed NaOH in front of ${target.name}. Triggers at end of their turn!`);
+            }
+            break;
+        case 'act_line': players.forEach(t => dealDamage(t, 1, p)); break;
+        case 'act_icbm': 
+            if(target) {
+                addSystemLog(`🚀 ICBM LAUNCHED! ${p.name} hits ${target.name} for 5 DMG and discards hand!`);
+                dealDamage(target, 5, p);
+                if (p.name === currentPlayerName) {
+                    localHand = [];
+                    renderLocalHand();
+                } else {
+                    p.handSize = 0;
+                }
+            }
+            break;
         case 'act_domain': p.hp = Math.min(10, p.hp + 3); break;
     }
 }
@@ -422,7 +444,7 @@ function handleIncomingData(data, senderConn) {
         document.getElementById('top-discard-card').innerHTML = `<h4>${data.cardName}</h4>`;
         processCardEffect(p, data.cardId, data.target);
         syncState();
-        advanceTurn();
+        if (data.cardId !== 'act_icbm') advanceTurn();
     }
 
     if (data.type === 'DISCARD_CARD' && isHost) {
@@ -451,14 +473,31 @@ function startMyTurn() {
 
 function advanceTurn() {
     if (!isHost) return;
+    const prevPlayer = players[turnIndex];
+
+    if (prevPlayer) {
+        // Resolve HCl / NaOH at end of turn
+        if (prevPlayer.delayedChemicals && prevPlayer.delayedChemicals.length > 0) {
+            prevPlayer.delayedChemicals.forEach(chem => {
+                addSystemLog(`🧪 ${chem.name} triggered on ${prevPlayer.name} for ${chem.dmg} DMG!`);
+                dealDamage(prevPlayer, chem.dmg, null);
+            });
+            prevPlayer.delayedChemicals = [];
+        }
+    }
+
     turnIndex++;
     if (turnIndex >= players.length) turnIndex = 0;
     syncState();
 }
 
 btnPlay.addEventListener('click', () => {
-    if (selectedCardIndex === null || !isMyTurn) return;
+    if (selectedCardIndex === null) return;
     const card = localHand[selectedCardIndex];
+    
+    // ICBM can be played at ANY point (even out of turn)
+    if (card.id !== 'act_icbm' && !isMyTurn) return alert("Not your turn!");
+
     let targetName = null;
     if (['act_hcl', 'act_naoh', 'act_icbm', 'act_67'].includes(card.id)) {
         targetName = prompt("Enter exact target name:");
@@ -502,11 +541,12 @@ function updateOpponentsGrid() {
     players.forEach(p => {
         if (p.name === currentPlayerName) return; 
         const cardsHTML = p.activeCards.map(c => `<span class="mini-card">${cardDatabase.find(db => db.id === c).name}</span>`).join('');
+        const chemHTML = p.delayedChemicals.map(ch => `<span class="mini-card" style="color:var(--neon-pink);">${ch.name} (3)</span>`).join('');
         const isTheirTurn = turnP && turnP.name === p.name;
         
         const article = document.createElement('article');
         article.className = `opponent-zone ${isTheirTurn ? 'active-turn' : ''}`;
-        article.innerHTML = `<h3>${p.name}</h3><p class="health-badge">${p.hp} HP</p><p>Cards: ${p.handSize}</p><div>${cardsHTML}</div>`;
+        article.innerHTML = `<h3>${p.name}</h3><p class="health-badge">${p.hp} HP</p><p>Cards: ${p.handSize}</p><div>${cardsHTML} ${chemHTML}</div>`;
         opponentsGrid.appendChild(article);
     });
 
@@ -519,9 +559,11 @@ function updateLocalStats() {
     const me = players.find(p => p.name === currentPlayerName);
     if (!me) return;
     document.getElementById('my-hp').innerText = me.hp;
-    document.getElementById('my-active-board').innerHTML = me.activeCards.length > 0 
-        ? me.activeCards.map(c => `<span class="mini-card">${cardDatabase.find(x => x.id === c).name}</span>`).join(' ')
-        : `<p><em>Empty board</em></p>`;
+    
+    let boardHTML = me.activeCards.map(c => `<span class="mini-card">${cardDatabase.find(x => x.id === c).name}</span>`).join(' ');
+    let chemHTML = me.delayedChemicals.map(ch => `<span class="mini-card" style="color:var(--neon-pink);">${ch.name} (3)</span>`).join(' ');
+    
+    document.getElementById('my-active-board').innerHTML = (boardHTML || chemHTML) ? (boardHTML + ' ' + chemHTML) : `<p><em>Empty board</em></p>`;
 }
 
 function triggerShake(tName) {
