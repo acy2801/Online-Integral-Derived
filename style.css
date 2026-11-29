@@ -1,128 +1,391 @@
-/* --- PREVIOUS VARIABLES & BASE BODY CSS STAY THE SAME --- */
 :root {
-    --uno-red: #ED1C24;
-    --uno-blue: #0072BC;
-    --uno-yellow: #FFF200;
-    --uno-green: #39B54A;
-    --bg-dark: #1a1a1a;
-    --text-light: #ffffff;
+    --bg-color: #0b0c10;
+    --panel-bg: rgba(18, 25, 40, 0.65);
+    --glass-border: rgba(255, 255, 255, 0.1);
+    --neon-blue: #45f3ff;
+    --neon-pink: #ff2a7a;
+    --neon-green: #39ff14;
+    --uno-red: #ff3333;
+    --text-main: #e0e6ed;
+}
+
+* {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
 }
 
 body {
+    background-color: var(--bg-color);
+    color: var(--text-main);
     font-family: 'Roboto', sans-serif;
-    background-color: var(--bg-dark);
-    color: var(--text-light);
-    margin: 0;
-    display: flex;
-    flex-direction: column;
     height: 100vh;
-    overflow: hidden;
+    overflow: hidden; /* Prevent page scrolling, internal elements will scroll */
+    position: relative;
 }
 
-h1, h2, h3, h4 { font-weight: 900; }
+/* =========================================
+   SPACE BACKGROUND ANIMATION
+========================================= */
+#stars, #stars2, #stars3 {
+    position: absolute;
+    top: 0; left: 0; right: 0; bottom: 0;
+    z-index: -1;
+    background: transparent;
+}
+#stars {
+    background-image: radial-gradient(white, rgba(255,255,255,.2) 2px, transparent 40px);
+    background-size: 550px 550px;
+    animation: drift 100s linear infinite;
+}
+#stars2 {
+    background-image: radial-gradient(white, rgba(255,255,255,.15) 1px, transparent 30px);
+    background-size: 350px 350px;
+    animation: drift 70s linear infinite;
+}
+#stars3 {
+    background-image: radial-gradient(white, rgba(255,255,255,.1) 2px, transparent 40px);
+    background-size: 250px 250px;
+    animation: drift 40s linear infinite;
+}
+@keyframes drift {
+    from { background-position: 0 0; }
+    to { background-position: 1000px 1000px; }
+}
 
-/* Lobby Screen (Keep your existing CSS for this) */
-#lobby-screen { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background-color: var(--uno-red); display: flex; justify-content: center; align-items: center; z-index: 1000; }
-.lobby-box { background: white; color: black; padding: 40px; border-radius: 20px; text-align: center; box-shadow: 0 10px 30px rgba(0,0,0,0.5); border: 8px solid var(--uno-yellow); max-width: 500px; }
-.lobby-box input, .lobby-box button { display: block; width: 90%; margin: 15px auto; padding: 15px; font-size: 18px; font-weight: bold; border-radius: 10px; }
-.lobby-box button { background-color: var(--uno-blue); color: white; border: none; cursor: pointer; text-transform: uppercase; }
+/* =========================================
+   GLASSMORPHISM & TYPOGRAPHY
+========================================= */
+.glass-panel {
+    background: var(--panel-bg);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border: 1px solid var(--glass-border);
+    border-radius: 15px;
+    box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.5);
+}
 
-/* Header & Layout Grid */
-header { background-color: var(--uno-red); padding: 10px 20px; display: flex; justify-content: space-between; align-items: center; border-bottom: 5px solid var(--uno-yellow); }
-.main-layout { display: grid; grid-template-columns: 3fr 1fr; flex: 1; overflow: hidden; }
-#game-container { display: flex; flex-direction: column; overflow-y: auto; padding: 10px; }
+h1, h2, h3 { font-family: 'Orbitron', sans-serif; }
 
-/* --- OPPONENTS GRID --- */
-#opponents-grid {
+.neon-title {
+    color: #fff;
+    text-shadow: 0 0 10px var(--neon-blue), 0 0 20px var(--neon-blue);
+    font-size: 3rem;
+    margin-bottom: 20px;
+}
+.neon-title-small {
+    color: #fff;
+    text-shadow: 0 0 5px var(--neon-blue), 0 0 10px var(--neon-blue);
+    font-size: 1.5rem;
+}
+.highlight { color: var(--neon-green); font-weight: bold; }
+
+/* =========================================
+   LOBBY SCREEN
+========================================= */
+#lobby-screen {
+    position: fixed;
+    top: 0; left: 0; width: 100vw; height: 100vh;
     display: flex;
-    gap: 15px;
-    overflow-x: auto;
-    padding-bottom: 10px;
-    border-bottom: 2px solid #444;
+    justify-content: center;
+    align-items: center;
+    z-index: 1000;
+    background: radial-gradient(circle at center, rgba(11,12,16,0.5) 0%, rgba(11,12,16,1) 100%);
 }
-
-.opponent-zone {
-    background: rgba(255,255,255,0.05);
-    border-top: 5px solid var(--uno-blue);
+.lobby-box {
+    padding: 40px;
+    text-align: center;
+    max-width: 500px;
+    width: 90%;
+}
+#rules-box {
+    background: rgba(0,0,0,0.3);
+    padding: 15px;
+    border-radius: 10px;
+    margin-bottom: 25px;
+    text-align: left;
+    font-size: 14px;
+    border: 1px solid rgba(255,255,255,0.05);
+}
+#rules-box ul { padding-left: 20px; margin-top: 10px; }
+.input-group { display: flex; flex-direction: column; gap: 15px; }
+.input-group input {
+    padding: 12px;
     border-radius: 8px;
-    padding: 10px;
-    min-width: 200px;
-    flex: 1;
+    border: 1px solid var(--neon-blue);
+    background: rgba(0,0,0,0.5);
+    color: white;
+    font-family: 'Orbitron', sans-serif;
+    outline: none;
+}
+.neon-btn {
+    padding: 15px;
+    background: transparent;
+    color: var(--neon-blue);
+    border: 2px solid var(--neon-blue);
+    border-radius: 8px;
+    font-family: 'Orbitron', sans-serif;
+    font-weight: bold;
+    cursor: pointer;
+    transition: 0.3s;
+    text-transform: uppercase;
+}
+.neon-btn:hover {
+    background: var(--neon-blue);
+    color: #000;
+    box-shadow: 0 0 15px var(--neon-blue);
 }
 
-.opponent-header {
+/* =========================================
+   MAIN LAYOUT & GRID
+========================================= */
+.main-layout { display: flex; flex-direction: column; height: 100vh; }
+header {
     display: flex;
     justify-content: space-between;
     align-items: center;
+    padding: 15px 30px;
+    margin: 10px;
+}
+#game-status p { margin: 5px 0; font-size: 0.9rem; }
+
+.content-wrapper {
+    display: flex;
+    flex: 1;
+    overflow: hidden;
+    padding: 0 10px 10px 10px;
+    gap: 15px;
 }
 
-.btn-honor-penalty {
-    background: var(--uno-red);
-    color: white;
-    border: none;
-    border-radius: 4px;
-    padding: 5px;
-    font-size: 10px;
-    cursor: pointer;
+#game-container {
+    flex: 3;
+    display: flex;
+    flex-direction: column;
+    gap: 15px;
+    overflow-y: auto; /* Allow board to scroll if too many opponents */
 }
 
-.mini-card {
-    background: white; color: black; font-size: 11px; padding: 2px 6px; border-radius: 3px; font-weight: bold; border: 2px solid var(--bg-dark);
+/* OPPONENTS */
+#opponents-grid {
+    display: flex;
+    gap: 15px;
+    flex-wrap: wrap;
+    justify-content: center;
 }
+.opponent-zone {
+    background: rgba(0,0,0,0.4);
+    border: 1px solid var(--glass-border);
+    border-radius: 10px;
+    padding: 10px 15px;
+    min-width: 220px;
+    flex: 1;
+}
+.opponent-header { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 5px; margin-bottom: 10px;}
+.btn-honor-penalty { background: transparent; border: 1px solid var(--uno-red); color: var(--uno-red); cursor: pointer; padding: 3px 8px; border-radius: 5px;}
+.btn-honor-penalty:hover { background: var(--uno-red); color: white;}
 
-/* --- CENTER BOARD --- */
+/* CENTER BOARD */
 #center-board {
     display: flex;
     justify-content: center;
-    gap: 40px;
+    gap: 30px;
     padding: 20px;
-    background: radial-gradient(circle, #333 0%, var(--bg-dark) 100%);
-    border-bottom: 2px solid #444;
-    position: relative; /* Needed for animation targeting */
+    min-height: 150px;
 }
-
 .deck {
-    width: 100px; height: 140px; border-radius: 10px; display: flex; flex-direction: column; justify-content: center; align-items: center; font-weight: bold; border: 4px solid white;
+    width: 90px;
+    height: 130px;
+    border-radius: 10px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    text-align: center;
+    font-weight: bold;
+}
+.space-card {
+    background: linear-gradient(135deg, #1e3c72 0%, #2a5298 100%);
+    border: 2px solid var(--neon-blue);
+    box-shadow: 0 0 10px rgba(69, 243, 255, 0.3);
+}
+.event-deck.space-card {
+    background: linear-gradient(135deg, #ff9966 0%, #ff5e62 100%);
+    border: 2px solid #ff9966;
+    box-shadow: 0 0 10px rgba(255, 153, 102, 0.3);
+}
+.empty-slot { border: 2px dashed rgba(255,255,255,0.3); }
+#top-discard-card h4 { font-size: 0.8rem; margin: 0; padding: 5px;}
+
+/* LOCAL PLAYER */
+#local-player-zone {
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 15px;
+    margin-top: auto;
+}
+.hp-text { font-size: 1.2rem; color: var(--neon-green); font-family: 'Orbitron', sans-serif;}
+.mini-card {
+    display: inline-block;
+    background: rgba(255,255,255,0.1);
+    border: 1px solid var(--neon-blue);
+    padding: 5px 10px;
+    border-radius: 5px;
+    font-size: 0.8rem;
+    margin-right: 5px;
 }
 
-#deck-zone { background-color: var(--uno-blue); }
-.event-deck { background-color: var(--uno-yellow); color: black; border-color: black; }
-#discard-zone { width: 100px; height: 140px; border: 2px dashed #666; border-radius: 10px; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
-
-/* --- LOCAL PLAYER & HAND --- */
-#local-player-zone { padding-top: 15px; }
-#hand-cards-list { list-style: none; padding: 0; display: flex; overflow-x: auto; white-space: nowrap; padding-bottom: 10px; }
-
+/* HAND CARDS */
+#my-hand { overflow-x: auto; padding-bottom: 10px; }
+#hand-cards-list {
+    display: flex;
+    list-style: none;
+    gap: 15px;
+}
 .card {
-    background-color: white; color: black; border: 8px solid var(--uno-red); border-radius: 15px; padding: 15px; width: 150px; min-width: 150px; height: 220px; display: inline-block; margin: 10px; box-shadow: 2px 5px 10px rgba(0,0,0,0.3); cursor: pointer; transition: transform 0.2s; white-space: normal; word-wrap: break-word; overflow-y: auto; position: relative;
+    min-width: 140px;
+    height: 200px;
+    background: rgba(20, 25, 35, 0.9);
+    border: 2px solid var(--glass-border);
+    border-radius: 12px;
+    padding: 10px;
+    cursor: pointer;
+    transition: transform 0.2s, box-shadow 0.2s;
+    display: flex;
+    flex-direction: column;
+    position: relative;
+    /* Scuffed UNO floating effect */
+    animation: float 4s ease-in-out infinite;
+}
+/* Stagger floating animations slightly for scuffed vibe */
+.card:nth-child(even) { animation-delay: 1s; }
+.card:nth-child(3n) { animation-delay: 2s; }
+
+@keyframes float {
+    0% { transform: translateY(0px); }
+    50% { transform: translateY(-8px); }
+    100% { transform: translateY(0px); }
 }
 
-.card:hover { transform: translateY(-15px); border-color: var(--uno-yellow); }
-.card.selected { transform: translateY(-25px); border-color: var(--uno-green); box-shadow: 0 10px 20px rgba(57, 181, 74, 0.5); }
+.card:hover, .card.selected {
+    border-color: var(--neon-blue);
+    box-shadow: 0 0 15px var(--neon-blue);
+    transform: translateY(-15px) scale(1.05);
+    animation: none; /* Stop floating when interacting */
+    z-index: 10;
+}
+.card-type {
+    font-size: 0.7rem;
+    text-transform: uppercase;
+    background: var(--neon-pink);
+    color: white;
+    padding: 2px 5px;
+    border-radius: 3px;
+    align-self: flex-start;
+    margin-bottom: 8px;
+}
+.card h4 { font-size: 0.9rem; margin-bottom: 5px; }
+.card p { font-size: 0.75rem; color: #aaa; flex-grow: 1; }
 
-.card-type { font-size: 10px; background: black; color: white; padding: 3px 6px; border-radius: 4px; text-transform: uppercase; position: absolute; top: 10px; left: 10px; }
-.card h4 { margin: 20px 0 10px 0; text-transform: uppercase; text-align: center; }
+#game-controls { display: flex; gap: 10px; justify-content: center;}
+.action-btn {
+    padding: 10px 20px;
+    background: rgba(255,255,255,0.1);
+    color: white;
+    border: 1px solid var(--glass-border);
+    border-radius: 5px;
+    cursor: pointer;
+    transition: 0.2s;
+}
+.action-btn:hover { background: rgba(255,255,255,0.2); border-color: white;}
+.danger-btn { border-color: var(--uno-red); color: var(--uno-red); }
+.danger-btn:hover { background: var(--uno-red); color: white;}
 
-/* ANIMATION: Playing a card to the discard pile */
-@keyframes playCardAnim {
-    0% { transform: scale(1) translateY(0); opacity: 1; }
-    50% { transform: scale(1.1) translateY(-100px); opacity: 0.8; }
-    100% { transform: scale(0.5) translateY(-300px); opacity: 0; }
+/* =========================================
+   SIDEBAR (LOG & FULLY FIXED CHAT)
+========================================= */
+#sidebar {
+    flex: 1;
+    min-width: 300px;
+    max-width: 350px;
+    display: flex;
+    flex-direction: column;
+    gap: 15px;
 }
 
-.card.playing {
-    animation: playCardAnim 0.4s ease-in forwards;
-    pointer-events: none;
+#action-log {
+    flex: 1;
+    padding: 15px;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
 }
+#log-messages {
+    flex-grow: 1;
+    overflow-y: auto;
+    list-style: none;
+    font-size: 0.85rem;
+    color: #bbb;
+    padding-right: 5px;
+}
+#log-messages li { margin-bottom: 8px; border-bottom: 1px solid rgba(255,255,255,0.05); padding-bottom: 4px;}
 
-/* Sidebar & Chat */
-#sidebar { background: #222; border-left: 5px solid var(--uno-green); display: flex; flex-direction: column; }
-#action-log, #chat-system { flex: 1; padding: 10px; overflow-y: auto; display: flex; flex-direction: column; }
-#chat-system { border-top: 2px solid #444; }
-#chat-history { flex: 1; overflow-y: auto; margin-bottom: 10px; font-size: 14px; }
-#chat-form { display: flex; margin-top: auto; }
-#chat-input { flex: 1; padding: 10px; border-radius: 5px 0 0 5px; border: none; font-family: inherit; }
-#btn-send-chat { background: var(--uno-green); color: white; border: none; font-weight: bold; padding: 10px; cursor: pointer; border-radius: 0 5px 5px 0; }
-#game-controls { padding: 10px; display: flex; gap: 10px; }
-#game-controls button { background: var(--uno-blue); color: white; border: none; padding: 15px; font-weight: bold; border-radius: 8px; cursor: pointer; flex: 1; }
-#game-controls button:hover { background: var(--uno-yellow); color: black; }
+/* The fix for the chat to behave properly */
+.flex-col {
+    display: flex;
+    flex-direction: column;
+}
+#chat-system {
+    flex: 2; /* Takes up more space than log */
+    padding: 15px;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+#chat-history {
+    flex-grow: 1; /* This forces the history to expand and push the input to the bottom */
+    overflow-y: auto;
+    margin-bottom: 15px;
+    padding-right: 5px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+#chat-history p {
+    background: rgba(0, 0, 0, 0.4);
+    padding: 8px 12px;
+    border-radius: 8px;
+    font-size: 0.9rem;
+    margin: 0;
+    word-wrap: break-word;
+}
+#chat-form {
+    display: flex;
+    gap: 10px;
+    margin-top: auto; /* Locks to bottom */
+}
+#chat-input {
+    flex-grow: 1;
+    padding: 10px;
+    border-radius: 5px;
+    border: 1px solid var(--glass-border);
+    background: rgba(0,0,0,0.5);
+    color: white;
+    outline: none;
+}
+#chat-input:focus { border-color: var(--neon-blue); }
+#btn-send-chat {
+    padding: 10px 15px;
+    background: var(--neon-blue);
+    color: #000;
+    border: none;
+    border-radius: 5px;
+    font-weight: bold;
+    cursor: pointer;
+}
+#btn-send-chat:hover { box-shadow: 0 0 10px var(--neon-blue); }
+
+/* Custom Scrollbar for space aesthetic */
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: rgba(0,0,0,0.2); }
+::-webkit-scrollbar-thumb { background: var(--neon-blue); border-radius: 3px; }
