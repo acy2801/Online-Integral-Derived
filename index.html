@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Integral Derived</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <!-- Room Code Lobby Overlay -->
+    <div id="lobby-screen">
+        <div class="lobby-box">
+            <h1>Integral Derived</h1>
+            <p>Join or Create a Room (Max 6 Players)</p>
+            <input type="text" id="player-name" placeholder="Your Name (e.g. Ashton)" required>
+            <input type="text" id="room-code-input" placeholder="Room Code (e.g. 1234)" required>
+            <button id="btn-join-room">Join / Create Room</button>
+            <p id="lobby-error" style="color: yellow; display: none;">Please enter a name and room code.</p>
+        </div>
+    </div>
+
+    <header>
+        <h1>Integral Derived</h1>
+        <div id="game-status">
+            <p>Current Turn: <span id="current-player-display">Player 1</span></p>
+            <p>Active Event: <span id="active-event-display">None</span></p>
+        </div>
+    </header>
+
+    <main id="game-container">
+        <!-- HP Trackers & Player Zones -->
+        <section id="player-trackers">
+            <h2>Players</h2>
+            
+            <!-- Opponent Example -->
+            <article class="player-zone" id="player-2">
+                <h3>Player 2</h3>
+                <div class="hp-tracker">
+                    <p>HP: <span id="p2-hp">10</span> / 10</p>
+                </div>
+                <div class="active-board-cards">
+                    <!-- Placed cards like Refrigerator, Phase 2, etc. -->
+                    <p><em>No active board cards</em></p>
+                </div>
+                <p>Cards in hand: <span id="p2-hand-count">4</span></p>
+            </article>
+
+            <!-- Local Player (You) -->
+            <article class="player-zone" id="player-1">
+                <h3>Player 1 (You)</h3>
+                <div class="hp-tracker">
+                    <p>HP: <span id="p1-hp">10</span> / 10</p>
+                </div>
+                <div class="active-board-cards">
+                    <!-- Cards placed in front of you -->
+                </div>
+            </article>
+        </section>
+
+        <!-- Center Board (Deck & Discard) -->
+        <section id="center-board">
+            <h2>Center Board</h2>
+            <div id="deck-zone">
+                <p>Deck (<span id="deck-count">120</span> cards remaining)</p>
+            </div>
+            <div id="discard-zone">
+                <p>Discard Pile</p>
+                <div id="top-discard-card">
+                    <!-- Displays the last discarded or played card -->
+                </div>
+            </div>
+        </section>
+
+        <!-- Your Hand -->
+        <section id="my-hand">
+            <h2>Your Hand</h2>
+            <ul id="hand-cards-list">
+                <!-- Example of how a card will be structured -->
+                <li class="card" data-card-id="1">
+                    <h4>The Line, The Lines</h4>
+                    <p><strong>Set:</strong> School</p>
+                    <p>You throw a crowd of spikes around you. Deal 1 damage to every player.</p>
+                </li>
+                <li class="card" data-card-id="2">
+                    <h4>Sleep Deprivation</h4>
+                    <p><strong>Set:</strong> Procrastination</p>
+                    <p>Place this card in front of someone. That person falls asleep and gets skipped a turn.</p>
+                </li>
+            </ul>
+        </section>
+
+        <!-- Game Controls -->
+        <section id="game-controls">
+            <h2>Actions</h2>
+            <button id="btn-draw">Draw Card</button>
+            <button id="btn-play">Play Selected Card</button>
+            <button id="btn-discard">Discard Selected Card</button>
+            <button id="btn-end-turn">End Turn</button>
+        </section>
+    </main>
+
+    <!-- Communication & Logs -->
+    <aside id="sidebar">
+        <!-- System / Action Log -->
+        <section id="action-log">
+            <h2>Game Log</h2>
+            <ul id="log-messages">
+                <li><em>System: Waiting for players...</em></li>
+            </ul>
+        </section>
+
+        <!-- Built-in Chat -->
+        <section id="chat-system">
+            <h2>Chat</h2>
+            <div id="chat-history">
+                <!-- Chat messages will populate here -->
+            </div>
+            <form id="chat-form">
+                <input type="text" id="chat-input" placeholder="Type a message..." required>
+                <button type="submit" id="btn-send-chat">Send</button>
+            </form>
+        </section>
+    </aside>
+
+    <script src="script.js"></script>
+</body>
+</html>
