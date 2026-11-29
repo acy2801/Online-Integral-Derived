@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Integral Derived</title>
     <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Roboto:wght@300;400;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="styles.css">
     <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
 </head>
 <body>
@@ -18,7 +18,7 @@
                 <h1>Integral Derived</h1>
                 <div class="input-group">
                     <label>Enter Astronaut Name</label>
-                    <input type="text" id="player-name" placeholder="Name..." autocomplete="off">
+                    <input type="text" id="player-name" placeholder="Name..." autocomplete="off" maxlength="15">
                 </div>
                 <div class="button-group">
                     <button id="btn-goto-host" class="neon-btn host-btn">Host Game</button>
@@ -33,7 +33,7 @@
                 <h2>Host a Server</h2>
                 <div class="input-group">
                     <label>Create Room Code</label>
-                    <input type="text" id="host-room-code" placeholder="e.g. ALPHA">
+                    <input type="text" id="host-room-code" placeholder="e.g. ALPHA" maxlength="10">
                 </div>
                 <div class="button-group">
                     <button class="neon-btn btn-back">Back</button>
@@ -45,7 +45,7 @@
                 <h2>Join a Server</h2>
                 <div class="input-group">
                     <label>Enter Room Code</label>
-                    <input type="text" id="join-room-code" placeholder="e.g. ALPHA">
+                    <input type="text" id="join-room-code" placeholder="e.g. ALPHA" maxlength="10">
                 </div>
                 <div class="button-group">
                     <button class="neon-btn btn-back">Back</button>
@@ -77,9 +77,11 @@
             <div id="opponents-grid"></div>
 
             <div id="center-table">
-                <div class="event-zone">
-                    <h3>Cards in Deck</h3>
-                    <h2 id="deck-count" style="color:var(--neon-blue);">0</h2>
+                <!-- Deck Stack Visual -->
+                <div class="deck-stack-container">
+                    <div class="card-stack-layer layer-3"></div>
+                    <div class="card-stack-layer layer-2"></div>
+                    <div class="card back deck-top">DECK<br><span id="deck-count" style="color:var(--neon-blue);">0</span></div>
                 </div>
                 
                 <div class="card empty" id="top-discard-card">
@@ -93,14 +95,14 @@
             </div>
 
             <div id="local-player-zone">
-                <div class="local-stats">
-                    <h3>HP: <span id="my-hp" class="health-badge">10</span></h3>
-                    <div id="my-active-board" style="margin-top:5px; min-height: 35px;"></div>
-                </div>
-
                 <div class="action-bar">
                     <button id="btn-play" class="action-btn play">Play Card</button>
                     <button id="btn-discard" class="action-btn trash">Discard</button>
+                </div>
+
+                <div class="local-stats">
+                    <h3>HP: <span id="my-hp" class="health-badge">10</span></h3>
+                    <div id="my-active-board" style="margin-top:3px; min-height: 30px;"></div>
                 </div>
 
                 <ul id="hand-cards-list"></ul>
@@ -114,10 +116,10 @@
             </div>
             
             <div class="panel chat-panel">
-                <h3 class="panel-header">Comm Channel</h3>
+                <h3 class="panel-header">Text Chat</h3>
                 <div id="chat-history"></div>
                 <form id="chat-form">
-                    <input type="text" id="chat-input" placeholder="Transmit message..." autocomplete="off">
+                    <input type="text" id="chat-input" placeholder="trash talk other players..." autocomplete="off" maxlength="100">
                     <button type="submit" id="btn-send-chat">Send</button>
                 </form>
             </div>
