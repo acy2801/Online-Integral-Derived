@@ -13,6 +13,20 @@
     <div id="lobby-screen">
         <div class="lobby-box">
             <h1>Integral Derived</h1>
+            
+            <div id="rules-box" style="background: rgba(0,0,0,0.1); padding: 15px; border-radius: 10px; margin-bottom: 20px; text-align: left; font-size: 14px;">
+                <h3 style="margin-top: 0;">Game Rules:</h3>
+                <ul style="padding-left: 20px;">
+                    <li><strong>HP = 10.</strong> When you hit 0 HP, you lose.</li>
+                    <li>Clockwise turn order. Starts with the first loser or left of the dealer.</li>
+                    <li>At the beginning of your turn, draw a card.</li>
+                    <li>You can choose to <strong>play</strong> or <strong>discard</strong> a card.</li>
+                    <li>Once you discard or play a card (unless otherwise stated), your turn ends.</li>
+                    <li><em>Events happen by chance: After a full round, a die is rolled. On a 4, 5, or 6, an Event triggers!</em></li>
+                    <li>Boo hoo cry about it.</li>
+                </ul>
+            </div>
+
             <p>Create or Join Room (Max 6 Players)</p>
             <input type="text" id="player-name" placeholder="Your Name (e.g. Ashton)" required>
             <input type="text" id="room-code-input" placeholder="Room Code (e.g. 1234)" required>
@@ -29,7 +43,6 @@
         </div>
     </header>
 
-    <!-- Wraps the game and sidebar together for the grid layout -->
     <div class="main-layout">
         <main id="game-container">
             <!-- HP Trackers & Player Zones -->
@@ -54,8 +67,8 @@
                     <div class="hp-tracker">
                         <p>HP: <span id="p1-hp">10</span> / 10</p>
                     </div>
-                    <div class="active-board-cards">
-                        <!-- Cards placed in front of you -->
+                    <div class="active-board-cards" id="my-active-board">
+                        <!-- Cards placed in front of you go here -->
                     </div>
                 </article>
             </section>
@@ -75,15 +88,7 @@
             <section id="my-hand">
                 <h2>Your Hand</h2>
                 <ul id="hand-cards-list">
-                    <!-- Cards with sets removed -->
-                    <li class="card" data-card-id="1">
-                        <h4>The Line, The Lines</h4>
-                        <p>You throw a crowd of spikes around you. Deal 1 damage to every player.</p>
-                    </li>
-                    <li class="card" data-card-id="2">
-                        <h4>Sleep Deprivation</h4>
-                        <p>Place this card in front of someone. That person falls asleep and gets skipped a turn.</p>
-                    </li>
+                    <!-- Cards will be injected here by JavaScript -->
                 </ul>
             </section>
 
@@ -92,13 +97,11 @@
                 <button id="btn-draw">Draw Card</button>
                 <button id="btn-play">Play Selected Card</button>
                 <button id="btn-discard">Discard Selected Card</button>
-                <button id="btn-end-turn">End Turn</button>
             </section>
         </main>
 
         <!-- Communication & Logs -->
         <aside id="sidebar">
-            <!-- System / Action Log -->
             <section id="action-log">
                 <h2>Game Log</h2>
                 <ul id="log-messages">
@@ -106,7 +109,6 @@
                 </ul>
             </section>
 
-            <!-- Built-in Chat -->
             <section id="chat-system">
                 <h2>Chat</h2>
                 <div id="chat-history"></div>
