@@ -4,16 +4,14 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Integral Derived</title>
-    <!-- Imports the Roboto font -->
     <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;700;900&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="style.css">
 </head>
 <body>
-    <!-- Room Code Lobby Overlay -->
+    <!-- Room Code Lobby -->
     <div id="lobby-screen">
         <div class="lobby-box">
             <h1>Integral Derived</h1>
-            
             <div id="rules-box" style="background: rgba(0,0,0,0.1); padding: 15px; border-radius: 10px; margin-bottom: 20px; text-align: left; font-size: 14px;">
                 <h3 style="margin-top: 0;">Game Rules:</h3>
                 <ul style="padding-left: 20px;">
@@ -21,17 +19,15 @@
                     <li>Clockwise turn order. Starts with the first loser or left of the dealer.</li>
                     <li>At the beginning of your turn, draw a card.</li>
                     <li>You can choose to <strong>play</strong> or <strong>discard</strong> a card.</li>
-                    <li>Once you discard or play a card (unless otherwise stated), your turn ends.</li>
-                    <li><em>Events happen by chance: After a full round, a die is rolled. On a 4, 5, or 6, an Event triggers!</em></li>
-                    <li>Boo hoo cry about it.</li>
+                    <li>Once you discard or play a card, your turn ends (unless playing a Reaction or Bullet).</li>
+                    <li><strong>Reactions</strong> can be played at any time, even out of turn.</li>
+                    <li><em>Events happen by chance: After a full round, a die is rolled. On a 4-6, an Event applies to everyone!</em></li>
                 </ul>
             </div>
-
             <p>Create or Join Room (Max 6 Players)</p>
             <input type="text" id="player-name" placeholder="Your Name (e.g. Ashton)" required>
             <input type="text" id="room-code-input" placeholder="Room Code (e.g. 1234)" required>
             <button id="btn-join-room">Create / Join Room</button>
-            <p id="lobby-error" style="color: yellow; display: none;">Please enter a name and room code.</p>
         </div>
     </div>
 
@@ -45,38 +41,34 @@
 
     <div class="main-layout">
         <main id="game-container">
-            <!-- HP Trackers & Player Zones -->
-            <section id="player-trackers">
-                <h2>Players</h2>
-                
-                <!-- Opponent Example -->
-                <article class="player-zone" id="player-2">
-                    <h3>Player 2</h3>
-                    <div class="hp-tracker">
-                        <p>HP: <span id="p2-hp">10</span> / 10</p>
+            
+            <!-- OPPONENTS GRID (Shows Hand Sizes & HP for up to 5 other players) -->
+            <section id="opponents-grid">
+                <!-- Example Opponent -->
+                <article class="opponent-zone" id="player-2">
+                    <div class="opponent-header">
+                        <h3>Player 2</h3>
+                        <button class="btn-honor-penalty">Penalty (-1 HP)</button>
                     </div>
+                    <p>HP: <strong>10 / 10</strong> | Cards in hand: <strong>5</strong></p>
                     <div class="active-board-cards">
-                        <p><em>No active board cards</em></p>
-                    </div>
-                    <p>Cards in hand: <span id="p2-hand-count">4</span></p>
-                </article>
-
-                <!-- Local Player (You) -->
-                <article class="player-zone" id="player-1">
-                    <h3>Player 1 (You)</h3>
-                    <div class="hp-tracker">
-                        <p>HP: <span id="p1-hp">10</span> / 10</p>
-                    </div>
-                    <div class="active-board-cards" id="my-active-board">
-                        <!-- Cards placed in front of you go here -->
+                        <!-- Placed cards like Gun or Bullets -->
+                        <span class="mini-card">Gun</span>
+                        <span class="mini-card">Bullet</span>
                     </div>
                 </article>
+                <!-- More opponents will be injected here by JS when they join -->
             </section>
 
-            <!-- Center Board (Deck & Discard) -->
+            <!-- CENTER BOARD (Main Deck, Event Deck, Discard) -->
             <section id="center-board">
-                <div id="deck-zone">
-                    <p>Deck (<span id="deck-count">120</span> cards remaining)</p>
+                <div id="deck-zone" class="deck">
+                    <p>Main Deck</p>
+                    <span>113</span>
+                </div>
+                <div id="event-deck-zone" class="deck event-deck">
+                    <p>Events Deck</p>
+                    <span>20</span>
                 </div>
                 <div id="discard-zone">
                     <p>Discard Pile</p>
@@ -84,23 +76,42 @@
                 </div>
             </section>
 
-            <!-- Your Hand -->
-            <section id="my-hand">
-                <h2>Your Hand</h2>
-                <ul id="hand-cards-list">
-                    <!-- Cards will be injected here by JavaScript -->
-                </ul>
-            </section>
+            <!-- LOCAL PLAYER (You) -->
+            <section id="local-player-zone">
+                <div class="local-stats">
+                    <h3>Player 1 (You)</h3>
+                    <p>HP: <span id="p1-hp">10</span> / 10</p>
+                    <div class="active-board-cards" id="my-active-board">
+                        <p><em>Your table cards (Guns, Bullets) will appear here</em></p>
+                    </div>
+                </div>
+                
+                <div id="my-hand">
+                    <ul id="hand-cards-list">
+                        <!-- Example Hand -->
+                        <li class="card" data-card-id="1">
+                            <span class="card-type">Reaction</span>
+                            <h4>Differentiate</h4>
+                            <p>Play out of turn to cancel an attack targeting you.</p>
+                        </li>
+                        <li class="card" data-card-id="2">
+                            <span class="card-type">Item</span>
+                            <h4>Gun</h4>
+                            <p>Place in front of you. Once per turn, shoot a Bullet for 4 damage.</p>
+                        </li>
+                    </ul>
+                </div>
 
-            <!-- Game Controls -->
-            <section id="game-controls">
-                <button id="btn-draw">Draw Card</button>
-                <button id="btn-play">Play Selected Card</button>
-                <button id="btn-discard">Discard Selected Card</button>
+                <div id="game-controls">
+                    <button id="btn-draw">Draw Card</button>
+                    <button id="btn-play">Play Selected Card</button>
+                    <button id="btn-discard">Discard Selected Card</button>
+                    <button id="btn-fire-gun" style="display:none; background:var(--uno-red);">Fire Gun (4 DMG)</button>
+                </div>
             </section>
         </main>
 
-        <!-- Communication & Logs -->
+        <!-- SIDEBAR (Logs & Chat) -->
         <aside id="sidebar">
             <section id="action-log">
                 <h2>Game Log</h2>
