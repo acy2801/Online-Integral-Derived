@@ -37,7 +37,7 @@ function setChatDrawer(open) {
     else if (document.activeElement === chatInput) chatInput.blur();
 }
 chatToggle.addEventListener('click', () => setChatDrawer(!chatDrawerOpen));
-// iOS/Android keyboards can reduce the visual viewport without resizing the layout viewport.
+
 function fitChatViewport() {
     const viewport = window.visualViewport;
     if (!viewport || !document.documentElement) return;
@@ -58,7 +58,6 @@ const handCardsList = document.getElementById('hand-cards-list');
 const btnPlay = document.getElementById('btn-play');
 const btnDiscard = document.getElementById('btn-discard');
 
-// Create Pass Turn button dynamically if not in HTML, or hook it up
 const actionBar = document.querySelector('.action-bar');
 let btnPass = document.getElementById('btn-pass');
 if (!btnPass && actionBar) {
@@ -150,7 +149,6 @@ function completeAction(name, message='') {
     if (name === currentPlayerName) {actionPending=false; renderLocalHand(); if(message) addSystemLog(message);}
     else if (!isSinglePlayer) broadcast({type:'ACTION_DONE',target:name,message});
 }
-
 
 function sanitizeHTML(str) {
     return str.replace(/[&<>'"]/g, 
@@ -260,7 +258,7 @@ async function connectRoom(role) {
     const button = host ? btnCreateRoom : btnJoinRoom;
     button.innerText = host ? 'Creating...' : 'Connecting...'; button.disabled = true;
     status('Connecting to multiplayer service...');
-    connectionTimer = setTimeout(() => fail('Connection timed out. Check the code and network. Check the web service health page and retry.'), 50000);
+    connectionTimer = setTimeout(() => fail('Connection timed out. Check the code and network.'), 50000);
     try {
         const candidate = await window.createGamePeer(host ? currentRoomCode : undefined);
         if (!valid()) {candidate.destroy(); return;}
@@ -360,7 +358,6 @@ function broadcast(data) {
         clientConnections.forEach(conn => {if (conn.open && peerNames.has(conn) && (!['RECEIVE_CARD','HAND_STATE','ACTION_DONE'].includes(data.type) || data.target === peerNames.get(conn))) conn.send(data);});
         if (data.type === 'RETURN_LOBBY') {
             const current = attempt;
-            // Let queued relay messages / PeerJS data-channel messages leave before closing.
             if (peer?.queue) peer.queue.finally(() => {if (attempt === current) handleIncomingData(data);});
             else setTimeout(() => {if (attempt === current) handleIncomingData(data);}, 250);
         } else handleIncomingData(data);
@@ -484,7 +481,6 @@ function checkEliminations(attacker = null) {
             }
         }
     });
-
 }
 
 function checkVictory() {
@@ -516,7 +512,11 @@ function dealDamage(target, amount, source) {
     if (target.status.armor > 0 && finalDmg <= 2 && !isBreach) {
         target.status.armor--;
         addSystemLog(`${target.name}'s Armor absorbed the hit!`);
-        if (target.status.armor <= 0) target.activeCards = target.activeCards.filter(c => c !== 'item_armor');
+        if (target.status.armor <= 0) {
+            target.activeCards = target.activeCards.filter(c => c !== 'item_armor');
+            const armorCard = cardDatabase.find(c => c.id === 'item_armor');
+            if (armorCard) discardPile.push(armorCard);
+        }
         return;
     }
 
@@ -528,9 +528,25 @@ function dealDamage(target, amount, source) {
 function processCardEffect(p, cardId, targetName, extraParam = null) {
     const target = targetName ? players.find(x => x.name === targetName) : (players.find(x => x.name !== p.name && x.hp > 0) || p);
     const cardData = cardDatabase.find(c => c.id === cardId);
-    if (cardData && !['act_dumpster','act_gofish','act_dis_one','item_gun'].includes(cardId)) discardPile.push(cardData);
 
-    if (['Item', 'Curse', 'Trap'].includes(cardData?.type) && cardId !== 'rx_breach' && cardId !== 'item_memosprite' && cardId !== 'item_mace' && cardId !== 'item_gun') {
+    // FIX: Define placed/board cards that should stay on the table instead of going to discard pile
+    const placedCardIds = [
+        'item_potato',
+        'item_armor',
+        'item_memosprite',
+        'rx_breach',
+        'curse_berserk',
+        'act_hcl',
+        'act_naoh'
+    ];
+
+    const nonDiscardIds = [...placedCardIds, 'act_dumpster', 'act_gofish', 'act_dis_one', 'item_gun'];
+
+    if (cardData && !nonDiscardIds.includes(cardId)) {
+        discardPile.push(cardData);
+    }
+
+    if (['Item', 'Curse', 'Trap'].includes(cardData?.type) && !['rx_breach', 'item_memosprite', 'item_mace', 'item_gun'].includes(cardId)) {
         p.activeCards.push(cardId);
     }
     if (cardId === 'rx_breach') p.activeCards.push(cardId);
@@ -634,7 +650,14 @@ function processCardEffect(p, cardId, targetName, extraParam = null) {
         case 'act_reality_check':
             addSystemLog(`🛑 REALITY CHECK! All Domain Expansions, Range Expansions, Memosprites, and Monodramas wiped!`);
             players.forEach(pl => {
-                pl.activeCards = pl.activeCards.filter(c => c !== 'item_memosprite');
+                pl.activeCards = pl.activeCards.filter(c => {
+                    if (c === 'item_memosprite') {
+                        const memoCard = cardDatabase.find(db => db.id === 'item_memosprite');
+                        if (memoCard) discardPile.push(memoCard);
+                        return false;
+                    }
+                    return true;
+                });
             });
             break;
         case 'act_gofish':
@@ -734,7 +757,13 @@ function runBotTurn(bot) {
                 let randomTarget = validTargets.length > 0 ? validTargets[Math.floor(Math.random() * validTargets.length)] : bot;
 
                 addSystemLog(`${bot.name} plays ${card.name}!`);
-                document.getElementById('top-discard-card').innerHTML = `<h4>${card.name}</h4>`;
+                
+                // Only update top discard card visually if it's not a placed card
+                const isPlacedCard = ['item_potato', 'item_armor', 'item_memosprite', 'rx_breach', 'curse_berserk', 'act_hcl', 'act_naoh'].includes(card.id);
+                if (!isPlacedCard) {
+                    document.getElementById('top-discard-card').innerHTML = `<h4>${card.name}</h4>`;
+                }
+                
                 processCardEffect(bot, card.id, randomTarget.name);
             }
             checkVictory();
@@ -814,7 +843,7 @@ function handleIncomingData(data, senderConn) {
         if(data.type==='PLAY_CARD' && card.id==='act_gofish' && (typeof data.extraParam!=='string'||!data.extraParam.trim())) return reject('Choose a card name.');
         hand.splice(idx,1); syncHand(p.name);
         if(data.type==='DISCARD_CARD') {discardPile.push(card); advanceTurn(); return completeAction(p.name);}
-        broadcast({type:'CARD_PLAYED',name:p.name,cardName:card.name});
+        broadcast({type:'CARD_PLAYED',name:p.name,cardName:card.name,cardId:card.id});
         try {processCardEffect(p,card.id,data.target,data.extraParam);} catch(e) {console.error('Card effect failed',card.id,e);addSystemLog('A card effect failed; the match will continue.');}
         checkVictory();
         if(card.id!=='act_icbm' && onTurn) {
@@ -823,7 +852,14 @@ function handleIncomingData(data, senderConn) {
         } else if (!endingGame && players[turnIndex]?.hp<=0) advanceTurn(); else syncState();
         completeAction(p.name);
     }
-    if (data.type==='CARD_PLAYED') {document.getElementById('top-discard-card').textContent=data.cardName;addSystemLog(`${data.name} played ${data.cardName}`);}
+    
+    if (data.type==='CARD_PLAYED') {
+        const isPlaced = ['item_potato', 'item_armor', 'item_memosprite', 'rx_breach', 'curse_berserk', 'act_hcl', 'act_naoh'].includes(data.cardId);
+        if (!isPlaced) {
+            document.getElementById('top-discard-card').textContent = data.cardName;
+        }
+        addSystemLog(`${data.name} ${isPlaced ? 'placed' : 'played'} ${data.cardName}`);
+    }
 
     if (data.type === 'TRIGGER_SHAKE') triggerShake(data.targetName);
     if (data.type === 'SYSTEM_LOG') {if(data.finished){endingGame=true;refreshActions();}addSystemLog(data.msg);}
@@ -856,6 +892,8 @@ function advanceTurn() {
             prevPlayer.delayedChemicals.forEach(chem => {
                 addSystemLog(`🧪 ${chem.name} triggered on ${prevPlayer.name} for 3 DMG!`);
                 dealDamage(prevPlayer, 3, null);
+                const chemCard = cardDatabase.find(c => c.name === chem.name);
+                if (chemCard) discardPile.push(chemCard);
             });
             prevPlayer.delayedChemicals = [];
         }
