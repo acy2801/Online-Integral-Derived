@@ -72,8 +72,8 @@ const cardDatabase = [
     { id: 'act_range_exp', name: 'Range Expansion', type: 'Action', text: 'Passive hand: If held when you die, everyone else takes 2 DMG.' },
     { id: 'act_martyrdom', name: 'Martyrdom', type: 'Trap', text: 'Place in front of target. If they die, their killer dies as well.' },
     { id: 'act_heist', name: 'Ultimate Taank Table Heist', type: 'Action', text: 'Steal all cards in front of another player.' },
-    { id: 'item_memosprite', name: 'Memosprite', type: 'Item', text: '3 HP mini-bot companion that randomly plays actions.' },
-    { id: 'act_reality_check', name: 'Reality Check', type: 'Action', text: 'Deletes all DE, RE, Memosprite, and Monodrama cards everywhere.' },
+    { id: 'item_memosprite', name: 'Memosprite', type: 'Item', text: 'Summoned to board with 3 HP. Takes its own independent turns.' },
+    { id: 'act_reality_check', name: 'Reality Check', type: 'Action', text: 'Deletes all DE, RE, Memosprites, and Monodramas everywhere.' },
     { id: 'act_gofish', name: 'Go Fish', type: 'Action', text: 'Type a card name. If another player has it, steal it.' },
     { id: 'act_dis_one', name: 'Card (Dis +1)', type: 'Action', text: 'Discard a card from someone\'s hand.' },
     { id: 'item_mace', name: 'Mace', type: 'Item', text: 'If you have more cards than target, deal 4 DMG & discard down.' },
@@ -86,7 +86,7 @@ const cardDatabase = [
     { id: 'act_domain', name: 'Domain Expansion (Heal)', type: 'Action', text: 'Gain 3 HP.' },
     { id: 'rx_nuhuh', name: 'Nuh Uh', type: 'Reaction', text: 'Negate any card effect.' },
     { id: 'rx_freespeech', name: 'Free Speech', type: 'Reaction', text: 'Exempt from rehab/shame.' },
-    { id: 'rx_breach', name: 'Item', text: 'Attacks pierce Armor & cannot be negated.' },
+    { id: 'rx_breach', name: 'Breach', type: 'Item', text: 'Attacks pierce Armor & cannot be negated.' },
     { id: 'curse_berserk', name: 'Curse: Berserker', type: 'Curse', text: 'Double damage dealt and taken.' }
 ];
 
@@ -237,12 +237,11 @@ btnStartGame.addEventListener('click', () => {
     launchGameUI();
 });
 
-function createPlayer(name) {
+function createPlayer(name, isMemosprite = false, ownerName = null) {
     return { 
-        name: name, hp: 10, handSize: 0, activeCards: [], isSkipped: false, 
+        name: name, hp: isMemosprite ? 3 : 10, handSize: 0, activeCards: [], isSkipped: false, 
         cardsPlayedThisTurn: 0, delayedAttacks: [], delayedChemicals: [], 
-        isRevivedJeremiah: false, ownerName: null, extraTurnPending: false, hasMartyrdom: false,
-        memospriteHp: 0,
+        isRevivedJeremiah: false, ownerName: ownerName, isMemosprite: isMemosprite, extraTurnPending: false, hasMartyrdom: false,
         status: { armor: 0, doubleDmg: false, johnny: 0, potato: 0 }
     };
 }
@@ -325,7 +324,6 @@ function initializeGameHost() {
         p.ownerName = null;
         p.extraTurnPending = false;
         p.hasMartyrdom = false;
-        p.memospriteHp = 0;
         if (isSinglePlayer && p.name !== currentPlayerName) {
             botHands[p.name] = [mainDeck.pop(), mainDeck.pop()];
             p.handSize = 2;
@@ -418,7 +416,7 @@ function checkEliminations(attacker = null) {
         }
     });
 
-    const activePlayers = players.filter(p => p.hp > 0 && !p.isRevivedJeremiah);
+    const activePlayers = players.filter(p => (p.hp > 0 || p.isRevivedJeremiah) && !p.isMemosprite);
     if (activePlayers.length === 1) {
         addSystemLog(`🏆 MISSION ACCOMPLISHED! ${activePlayers[0].name} wins the game!`);
         setTimeout(() => {
@@ -476,7 +474,7 @@ function dealDamage(target, amount, source) {
 function processCardEffect(p, cardId, targetName, extraParam = null) {
     const target = targetName ? players.find(x => x.name === targetName) : (players.find(x => x.name !== p.name && x.hp > 0) || p);
     const cardData = cardDatabase.find(c => c.id === cardId);
-    if (cardData && !['act_dumpster','act_gofish','act_dis_one','item_gun','rx_reflection','item_50bmg','chal_procrastinate','chal_orchestra'].includes(cardId)) discardPile.push(cardData);
+    if (cardData && !['act_dumpster','act_gofish','act_dis_one','item_gun','rx_reflection','item_50bmg','chal_procrastinate','chal_orchestra','item_memosprite'].includes(cardId)) discardPile.push(cardData);
 
     if (['Item', 'Curse', 'Trap'].includes(cardData?.type) && cardId !== 'rx_breach' && cardId !== 'item_memosprite' && cardId !== 'item_mace' && cardId !== 'item_gun' && cardId !== 'rx_reflection' && cardId !== 'item_50bmg' && cardId !== 'act_martyrdom' && cardId !== 'item_gen_luck' && cardId !== 'act_hcl' && cardId !== 'act_naoh') {
         p.activeCards.push(cardId);
@@ -506,10 +504,15 @@ function processCardEffect(p, cardId, targetName, extraParam = null) {
         case 'item_50bmg':
             let choice = extraParam || prompt("Choose .50 BMG effect: type '1' to discard a card in front of another player, or '2' to pull all active placed bullets in front of you:");
             if (choice === '1' || choice?.toLowerCase().includes('discard')) {
-                if (target && target.activeCards.length > 0) {
-                    let removedCardId = target.activeCards.pop();
-                    discardPile.push(cardDatabase.find(c => c.id === removedCardId));
-                    addSystemLog(`💥 .50 BMG: ${p.name} destroyed a card in front of ${target.name}!`);
+                if (target && (target.activeCards.length > 0 || target.isMemosprite)) {
+                    if (target.isMemosprite) {
+                        players = players.filter(pl => pl !== target);
+                        addSystemLog(`💥 .50 BMG: ${p.name} destroyed ${target.name}!`);
+                    } else {
+                        let removedCardId = target.activeCards.pop();
+                        discardPile.push(cardDatabase.find(c => c.id === removedCardId));
+                        addSystemLog(`💥 .50 BMG: ${p.name} destroyed a card in front of ${target.name}!`);
+                    }
                 } else {
                     addSystemLog(`${p.name} played .50 BMG to discard a card, but target had none!`);
                 }
@@ -549,7 +552,7 @@ function processCardEffect(p, cardId, targetName, extraParam = null) {
             break;
         case 'act_stage':
             let pIndex = players.findIndex(x => x.name === p.name);
-            let alivePlayers = players.filter(x => x.hp > 0 || x.isRevivedJeremiah);
+            let alivePlayers = players.filter(x => (x.hp > 0 || x.isRevivedJeremiah) && !x.isMemosprite);
             if (alivePlayers.length === 2) {
                 let other = alivePlayers.find(x => x.name !== p.name);
                 if (other) {
@@ -568,7 +571,6 @@ function processCardEffect(p, cardId, targetName, extraParam = null) {
             break;
         case 'act_hcl': 
             if(target) {
-                // Check if target already has NaOH in delayedChemicals -> neutralize both!
                 let naohIndex = target.delayedChemicals.findIndex(ch => ch.name === 'NaOH');
                 if (naohIndex > -1) {
                     target.delayedChemicals.splice(naohIndex, 1);
@@ -582,7 +584,6 @@ function processCardEffect(p, cardId, targetName, extraParam = null) {
             break;
         case 'act_naoh': 
             if(target) {
-                // Check if target already has HCl in delayedChemicals -> neutralize both!
                 let hclIndex = target.delayedChemicals.findIndex(ch => ch.name === 'HCl');
                 if (hclIndex > -1) {
                     target.delayedChemicals.splice(hclIndex, 1);
@@ -628,25 +629,30 @@ function processCardEffect(p, cardId, targetName, extraParam = null) {
             }
             break;
         case 'act_heist':
-            if (target && target.activeCards.length > 0) {
-                let stolen = target.activeCards;
-                target.activeCards = [];
-                p.activeCards = p.activeCards.concat(stolen);
-                addSystemLog(`🦹 Taank Table Heist! ${p.name} stole all active cards from ${target.name}!`);
+            if (target && (target.activeCards.length > 0 || target.isMemosprite)) {
+                if (target.isMemosprite) {
+                    // Move Memosprite under p's control
+                    target.ownerName = p.name;
+                    addSystemLog(`🦹 Taank Table Heist! ${p.name} stole Memosprite from its previous owner!`);
+                } else {
+                    let stolen = target.activeCards;
+                    target.activeCards = [];
+                    p.activeCards = p.activeCards.concat(stolen);
+                    addSystemLog(`🦹 Taank Table Heist! ${p.name} stole all active cards from ${target.name}!`);
+                }
             } else {
-                addSystemLog(`${p.name} attempted a heist, but ${target.name} had no active cards!`);
+                addSystemLog(`${p.name} attempted a heist, but ${target.name} had no active cards or Memosprite!`);
             }
             break;
         case 'item_memosprite':
-            p.memospriteHp = 3;
-            p.activeCards.push('item_memosprite');
-            addSystemLog(`🤖 Memosprite summoned with 3 HP for ${p.name}!`);
+            let memospriteName = `${p.name}'s Memosprite`;
+            let newMemo = createPlayer(memospriteName, true, p.name);
+            players.push(newMemo);
+            addSystemLog(`🤖 Memosprite summoned with 3 HP for ${p.name}! It takes its own turns.`);
             break;
         case 'act_reality_check':
             addSystemLog(`🛑 REALITY CHECK! All Domain Expansions, Range Expansions, Memosprites, and Monodramas wiped!`);
-            players.forEach(pl => {
-                pl.activeCards = pl.activeCards.filter(c => c !== 'item_memosprite');
-            });
+            players = players.filter(pl => !pl.isMemosprite);
             break;
         case 'act_gofish':
             let cardNameQuery = extraParam ? extraParam.toLowerCase() : prompt("Type exact card name to fish for:")?.toLowerCase();
@@ -675,7 +681,7 @@ function processCardEffect(p, cardId, targetName, extraParam = null) {
             }
             break;
         case 'act_dis_one':
-            if (target && target.name !== p.name) {
+            if (target && target.name !== p.name && !target.isMemosprite) {
                 let victimHand = (target.name === currentPlayerName) ? localHand : (isSinglePlayer && botHands[target.name] ? botHands[target.name] : []);
                 if (victimHand.length > 0) {
                     let discCard = victimHand.splice(Math.floor(Math.random() * victimHand.length), 1)[0];
@@ -687,7 +693,7 @@ function processCardEffect(p, cardId, targetName, extraParam = null) {
             }
             break;
         case 'item_mace':
-            if (target && target.name !== p.name) {
+            if (target && target.name !== p.name && !target.isMemosprite) {
                 let myHandCount = (p.name === currentPlayerName) ? localHand.length : (isSinglePlayer && botHands[p.name] ? botHands[p.name].length : p.handSize);
                 if (myHandCount > target.handSize) {
                     addSystemLog(`🔨 Mace strike! ${p.name} deals 4 damage to ${target.name} and discards down!`);
@@ -725,6 +731,18 @@ function runBotTurn(bot) {
     }
 
     botTurnInProgress = true;
+    if (bot.isMemosprite) {
+        addSystemLog(`${bot.name} takes its turn!`);
+        setTimeout(() => {
+            let validTargets = players.filter(x => x.name !== bot.name && (x.hp > 0 || x.isRevivedJeremiah));
+            let randomTarget = validTargets.length > 0 ? validTargets[Math.floor(Math.random() * validTargets.length)] : bot;
+            dealDamage(randomTarget, 1, bot);
+            botTurnInProgress = false;
+            advanceTurn();
+        }, 1000);
+        return;
+    }
+
     addSystemLog(`${bot.name} (AI) is thinking...`);
 
     setTimeout(() => {
@@ -781,7 +799,7 @@ function handleIncomingData(data, senderConn) {
         updateLocalStats();
         
         const currentTurnPlayer = players[turnIndex];
-        if (currentTurnPlayer && currentTurnPlayer.hp <= 0 && !currentTurnPlayer.isRevivedJeremiah) {
+        if (currentTurnPlayer && currentTurnPlayer.hp <= 0 && !currentTurnPlayer.isRevivedJeremiah && !currentTurnPlayer.isMemosprite) {
             if (isHost) advanceTurn();
             return;
         }
@@ -790,7 +808,7 @@ function handleIncomingData(data, senderConn) {
             startMyTurn();
         } else if (currentTurnPlayer && currentTurnPlayer.name !== currentPlayerName) {
             isMyTurn = false;
-            if (isHost && currentTurnPlayer.name.startsWith("Bot") && !botTurnInProgress) {
+            if (isHost && (currentTurnPlayer.name.startsWith("Bot") || currentTurnPlayer.isMemosprite) && !botTurnInProgress) {
                 runBotTurn(currentTurnPlayer);
             }
         }
@@ -901,7 +919,7 @@ function advanceTurn() {
         turnIndex++;
         if (turnIndex >= players.length) turnIndex = 0;
         attempts++;
-    } while (players[turnIndex].hp <= 0 && !players[turnIndex].isRevivedJeremiah && attempts < players.length);
+    } while (players[turnIndex].hp <= 0 && !players[turnIndex].isRevivedJeremiah && !players[turnIndex].isMemosprite && attempts < players.length);
 
     syncState();
 }
@@ -1054,7 +1072,7 @@ function updateOpponentsGrid() {
             }
         });
 
-        const hpDisplay = p.isRevivedJeremiah ? '0 HP (Loyal)' : (p.hp <= 0 ? 'ELIMINATED' : `${p.hp} HP`);
+        const hpDisplay = p.isMemosprite ? `${p.hp} HP (Memosprite)` : (p.isRevivedJeremiah ? '0 HP (Loyal)' : (p.hp <= 0 ? 'ELIMINATED' : `${p.hp} HP`));
         article.innerHTML = `<h3>${p.name}</h3><p class="health-badge">${hpDisplay}</p><p>Cards: ${p.handSize}</p><div>${cardsHTML} ${chemHTML}</div>`;
         opponentsGrid.appendChild(article);
     });
