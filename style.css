@@ -1,12 +1,13 @@
 :root {
-    --bg-color: #0b0c10;
-    --panel-bg: rgba(18, 25, 40, 0.65);
-    --glass-border: rgba(255, 255, 255, 0.1);
-    --neon-blue: #45f3ff;
-    --neon-pink: #ff2a7a;
+    --bg-dark: #0a0a0c;
+    --table-green: #1a3c28;
+    --neon-blue: #00e5ff;
+    --neon-pink: #ff0055;
     --neon-green: #39ff14;
-    --uno-red: #ff3333;
-    --text-main: #e0e6ed;
+    --card-bg: #1c1c24;
+    --text-main: #f0f0f0;
+    --font-heading: 'Orbitron', sans-serif;
+    --font-body: 'Roboto', sans-serif;
 }
 
 * {
@@ -16,405 +17,352 @@
 }
 
 body {
-    background-color: var(--bg-color);
+    background-color: var(--bg-dark);
     color: var(--text-main);
-    font-family: 'Roboto', sans-serif;
+    font-family: var(--font-body);
     height: 100vh;
     overflow: hidden;
-    position: relative;
 }
-
-/* =========================================
-   SPACE BACKGROUND ANIMATION
-========================================= */
-#stars, #stars2, #stars3 {
-    position: absolute;
-    top: 0; left: 0; right: 0; bottom: 0;
-    z-index: -1;
-    background: transparent;
-}
-#stars {
-    background-image: radial-gradient(white, rgba(255,255,255,.2) 2px, transparent 40px);
-    background-size: 550px 550px;
-    animation: drift 100s linear infinite;
-}
-#stars2 {
-    background-image: radial-gradient(white, rgba(255,255,255,.15) 1px, transparent 30px);
-    background-size: 350px 350px;
-    animation: drift 70s linear infinite;
-}
-#stars3 {
-    background-image: radial-gradient(white, rgba(255,255,255,.1) 2px, transparent 40px);
-    background-size: 250px 250px;
-    animation: drift 40s linear infinite;
-}
-@keyframes drift {
-    from { background-position: 0 0; }
-    to { background-position: 1000px 1000px; }
-}
-
-/* =========================================
-   GLASSMORPHISM & TYPOGRAPHY
-========================================= */
-.glass-panel {
-    background: var(--panel-bg);
-    backdrop-filter: blur(12px);
-    -webkit-backdrop-filter: blur(12px);
-    border: 1px solid var(--glass-border);
-    border-radius: 15px;
-    box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.5);
-}
-
-h1, h2, h3 { font-family: 'Orbitron', sans-serif; }
-
-.neon-title {
-    color: #fff;
-    text-shadow: 0 0 10px var(--neon-blue), 0 0 20px var(--neon-blue);
-    font-size: 3rem;
-    margin-bottom: 20px;
-}
-.neon-title-small {
-    color: #fff;
-    text-shadow: 0 0 5px var(--neon-blue), 0 0 10px var(--neon-blue);
-    font-size: 1.5rem;
-}
-.highlight { color: var(--neon-green); font-weight: bold; }
 
 /* =========================================
    LOBBY SCREEN
 ========================================= */
+.screen {
+    width: 100%;
+    height: 100vh;
+}
+
 #lobby-screen {
-    position: fixed;
-    top: 0; left: 0; width: 100vw; height: 100vh;
     display: flex;
     justify-content: center;
     align-items: center;
-    z-index: 1000;
-    background: radial-gradient(circle at center, rgba(11,12,16,0.5) 0%, rgba(11,12,16,1) 100%);
+    background: radial-gradient(circle at center, #1a1a24 0%, #000 100%);
 }
+
 .lobby-box {
+    background: rgba(20, 20, 30, 0.85);
     padding: 40px;
-    text-align: center;
-    max-width: 500px;
-    width: 90%;
-}
-#rules-box {
-    background: rgba(0,0,0,0.3);
-    padding: 15px;
-    border-radius: 10px;
-    margin-bottom: 25px;
-    text-align: left;
-    font-size: 14px;
-    border: 1px solid rgba(255,255,255,0.05);
-}
-#rules-box ul { padding-left: 20px; margin-top: 10px; }
-.input-group { display: flex; flex-direction: column; gap: 15px; }
-.input-group input {
-    padding: 12px;
-    border-radius: 8px;
-    border: 1px solid var(--neon-blue);
-    background: rgba(0,0,0,0.5);
-    color: white;
-    font-family: 'Orbitron', sans-serif;
-    outline: none;
-}
-.neon-btn {
-    padding: 15px;
-    background: transparent;
-    color: var(--neon-blue);
     border: 2px solid var(--neon-blue);
-    border-radius: 8px;
-    font-family: 'Orbitron', sans-serif;
-    font-weight: bold;
-    cursor: pointer;
-    transition: 0.3s;
-    text-transform: uppercase;
-}
-.neon-btn:hover {
-    background: var(--neon-blue);
-    color: #000;
-    box-shadow: 0 0 15px var(--neon-blue);
-}
-
-/* =========================================
-   MAIN LAYOUT & GRID
-========================================= */
-.main-layout { display: flex; flex-direction: column; height: 100vh; }
-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    padding: 15px 30px;
-    margin: 10px;
-}
-#game-status p { margin: 5px 0; font-size: 0.9rem; }
-
-.content-wrapper {
-    display: flex;
-    flex: 1;
-    overflow: hidden;
-    padding: 0 10px 10px 10px;
-    gap: 15px;
-}
-
-#game-container {
-    flex: 3;
-    display: flex;
-    flex-direction: column;
-    gap: 15px;
-    overflow-y: auto;
-}
-
-/* OPPONENTS */
-#opponents-grid {
-    display: flex;
-    gap: 15px;
-    flex-wrap: wrap;
-    justify-content: center;
-}
-.opponent-zone {
-    background: rgba(0,0,0,0.4);
-    border: 1px solid var(--glass-border);
-    border-radius: 10px;
-    padding: 10px 15px;
-    min-width: 220px;
-    flex: 1;
-}
-.opponent-header { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 5px; margin-bottom: 10px;}
-.btn-honor-penalty { background: transparent; border: 1px solid var(--uno-red); color: var(--uno-red); cursor: pointer; padding: 3px 8px; border-radius: 5px;}
-.btn-honor-penalty:hover { background: var(--uno-red); color: white;}
-
-/* CENTER BOARD */
-#center-board {
-    display: flex;
-    justify-content: center;
-    gap: 30px;
-    padding: 20px;
-    min-height: 150px;
-}
-.deck {
-    width: 90px;
-    height: 130px;
-    border-radius: 10px;
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-    align-items: center;
-    text-align: center;
-    font-weight: bold;
-}
-.space-card {
-    background: linear-gradient(135deg, #1e3c72 0%, #2a5298 100%);
-    border: 2px solid var(--neon-blue);
-    box-shadow: 0 0 10px rgba(69, 243, 255, 0.3);
-}
-.event-deck.space-card {
-    background: linear-gradient(135deg, #ff9966 0%, #ff5e62 100%);
-    border: 2px solid #ff9966;
-    box-shadow: 0 0 10px rgba(255, 153, 102, 0.3);
-}
-.empty-slot { border: 2px dashed rgba(255,255,255,0.3); }
-#top-discard-card h4 { font-size: 0.8rem; margin: 0; padding: 5px;}
-
-/* LOCAL PLAYER */
-#local-player-zone {
-    padding: 20px;
-    display: flex;
-    flex-direction: column;
-    gap: 15px;
-    margin-top: auto;
-}
-.hp-text { font-size: 1.2rem; color: var(--neon-green); font-family: 'Orbitron', sans-serif;}
-.mini-card {
-    display: inline-block;
-    background: rgba(255,255,255,0.1);
-    border: 1px solid var(--neon-blue);
-    padding: 5px 10px;
-    border-radius: 5px;
-    font-size: 0.8rem;
-    margin-right: 5px;
-}
-
-/* HAND CARDS */
-#my-hand { overflow-x: auto; padding-bottom: 10px; }
-#hand-cards-list {
-    display: flex;
-    list-style: none;
-    gap: 15px;
-}
-.card {
-    min-width: 140px;
-    height: 200px;
-    background: rgba(20, 25, 35, 0.9);
-    border: 2px solid var(--glass-border);
     border-radius: 12px;
-    padding: 10px;
-    cursor: pointer;
-    transition: transform 0.2s, box-shadow 0.2s;
-    display: flex;
-    flex-direction: column;
-    position: relative;
-    animation: float 4s ease-in-out infinite;
-}
-.card:nth-child(even) { animation-delay: 1s; }
-.card:nth-child(3n) { animation-delay: 2s; }
-
-@keyframes float {
-    0% { transform: translateY(0px); }
-    50% { transform: translateY(-8px); }
-    100% { transform: translateY(0px); }
+    box-shadow: 0 0 30px rgba(0, 229, 255, 0.3);
+    text-align: center;
+    width: 400px;
 }
 
-.card:hover, .card.selected {
-    border-color: var(--neon-blue);
-    box-shadow: 0 0 15px var(--neon-blue);
-    transform: translateY(-15px) scale(1.05);
-    animation: none;
-    z-index: 10;
-}
-.card-type {
-    font-size: 0.7rem;
-    text-transform: uppercase;
-    background: var(--neon-pink);
-    color: white;
-    padding: 2px 5px;
-    border-radius: 3px;
-    align-self: flex-start;
-    margin-bottom: 8px;
-}
-.card h4 { font-size: 0.9rem; margin-bottom: 5px; }
-.card p { font-size: 0.75rem; color: #aaa; flex-grow: 1; }
-
-#game-controls { display: flex; gap: 10px; justify-content: center;}
-.action-btn {
-    padding: 10px 20px;
-    background: rgba(255,255,255,0.1);
-    color: white;
-    border: 1px solid var(--glass-border);
-    border-radius: 5px;
-    cursor: pointer;
-    transition: 0.2s;
-}
-.action-btn:hover { background: rgba(255,255,255,0.2); border-color: white;}
-.danger-btn { border-color: var(--uno-red); color: var(--uno-red); }
-.danger-btn:hover { background: var(--uno-red); color: white;}
-
-/* =========================================
-   SIDEBAR (LOG & FULLY FIXED CHAT)
-========================================= */
-#sidebar {
-    flex: 1;
-    min-width: 300px;
-    max-width: 350px;
-    display: flex;
-    flex-direction: column;
-    gap: 15px;
+.lobby-box h1 {
+    font-family: var(--font-heading);
+    color: var(--neon-blue);
+    margin-bottom: 30px;
+    text-shadow: 0 0 10px var(--neon-blue);
 }
 
-#action-log {
-    flex: 1;
-    padding: 15px;
-    display: flex;
-    flex-direction: column;
-    overflow: hidden;
+.input-group {
+    margin-bottom: 20px;
+    text-align: left;
 }
-#log-messages {
-    flex-grow: 1;
-    overflow-y: auto;
-    list-style: none;
-    font-size: 0.85rem;
-    color: #bbb;
-    padding-right: 5px;
-}
-#log-messages li { margin-bottom: 8px; border-bottom: 1px solid rgba(255,255,255,0.05); padding-bottom: 4px;}
 
-.flex-col {
-    display: flex;
-    flex-direction: column;
-}
-#chat-system {
-    flex: 2;
-    padding: 15px;
-    display: flex;
-    flex-direction: column;
-    overflow: hidden;
-}
-#chat-history {
-    flex-grow: 1;
-    overflow-y: auto;
-    margin-bottom: 15px;
-    padding-right: 5px;
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-}
-#chat-history p {
-    background: rgba(0, 0, 0, 0.4);
-    padding: 8px 12px;
-    border-radius: 8px;
+.input-group label {
+    display: block;
+    margin-bottom: 5px;
     font-size: 0.9rem;
-    margin: 0;
-    word-wrap: break-word;
+    color: #aaa;
 }
-#chat-form {
+
+.input-group input {
+    width: 100%;
+    padding: 10px;
+    background: #000;
+    border: 1px solid #444;
+    color: white;
+    border-radius: 5px;
+    font-family: var(--font-body);
+}
+
+.button-group {
     display: flex;
     gap: 10px;
-    margin-top: auto;
+    margin-top: 30px;
 }
-#chat-input {
-    flex-grow: 1;
-    padding: 10px;
-    border-radius: 5px;
-    border: 1px solid var(--glass-border);
-    background: rgba(0,0,0,0.5);
+
+.neon-btn {
+    flex: 1;
+    padding: 12px;
+    background: transparent;
+    border: 2px solid;
     color: white;
-    outline: none;
+    font-family: var(--font-heading);
+    font-weight: bold;
+    cursor: pointer;
+    border-radius: 5px;
+    transition: 0.2s;
 }
-#chat-input:focus { border-color: var(--neon-blue); }
-#btn-send-chat {
-    padding: 10px 15px;
-    background: var(--neon-blue);
-    color: #000;
+
+.neon-btn.host-btn { border-color: var(--neon-blue); text-shadow: 0 0 5px var(--neon-blue); }
+.neon-btn.host-btn:hover { background: var(--neon-blue); color: #000; box-shadow: 0 0 15px var(--neon-blue); }
+
+.neon-btn.join-btn { border-color: var(--neon-pink); text-shadow: 0 0 5px var(--neon-pink); }
+.neon-btn.join-btn:hover { background: var(--neon-pink); color: #000; box-shadow: 0 0 15px var(--neon-pink); }
+
+/* =========================================
+   MAIN GAME LAYOUT
+========================================= */
+#game-screen {
+    display: flex;
+    flex-direction: row;
+}
+
+/* LEFT: TABLE AREA */
+#table-area {
+    flex: 3;
+    position: relative;
+    background: radial-gradient(ellipse at center, var(--table-green) 0%, var(--bg-dark) 100%);
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+}
+
+/* OPPONENTS AROUND TABLE */
+#opponents-grid {
+    display: flex;
+    justify-content: space-around;
+    padding: 20px 50px 0 50px;
+    height: 180px;
+}
+
+.opponent-zone {
+    background: rgba(0, 0, 0, 0.6);
+    border: 1px solid #444;
+    border-radius: 8px;
+    padding: 10px;
+    width: 200px;
+    text-align: center;
+    position: relative;
+    transition: border-color 0.3s, box-shadow 0.3s;
+}
+
+.opponent-zone h3 { margin-bottom: 5px; font-family: var(--font-heading); }
+.health-badge { color: var(--neon-green); font-weight: bold; }
+
+/* Active Turn Glow */
+.active-turn {
+    border-color: var(--neon-blue);
+    box-shadow: 0 0 20px rgba(0, 229, 255, 0.5);
+}
+
+/* CENTER TABLE (Deck & Discard) */
+#center-table {
+    position: absolute;
+    top: 45%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    display: flex;
+    gap: 40px;
+    align-items: center;
+    background: rgba(0, 0, 0, 0.4);
+    padding: 30px;
+    border-radius: 100px; /* Gives a poker table feel */
+    border: 2px solid rgba(255, 255, 255, 0.1);
+}
+
+.event-zone {
+    text-align: center;
+    max-width: 150px;
+}
+.event-zone h3 { color: var(--neon-pink); font-family: var(--font-heading); font-size: 0.9rem;}
+
+/* LOCAL PLAYER ZONE */
+#local-player-zone {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    background: linear-gradient(to top, rgba(0,0,0,0.9) 0%, transparent 100%);
+    padding-bottom: 20px;
+    padding-top: 50px; /* Space for hand overlay */
+}
+
+.local-stats {
+    text-align: center;
+    margin-bottom: 10px;
+}
+
+.action-bar {
+    display: flex;
+    gap: 15px;
+    margin-bottom: -40px; /* Pulls hand cards up over the bar slightly */
+    z-index: 10;
+}
+
+.action-btn {
+    padding: 8px 20px;
     border: none;
     border-radius: 5px;
     font-weight: bold;
     cursor: pointer;
+    font-family: var(--font-heading);
+    transition: transform 0.1s, box-shadow 0.2s;
 }
-#btn-send-chat:hover { box-shadow: 0 0 10px var(--neon-blue); }
-
-/* Custom Scrollbar for space aesthetic */
-::-webkit-scrollbar { width: 6px; height: 6px; }
-::-webkit-scrollbar-track { background: rgba(0,0,0,0.2); }
-::-webkit-scrollbar-thumb { background: var(--neon-blue); border-radius: 3px; }
+.action-btn:active { transform: scale(0.95); }
+.action-btn.play { background: var(--neon-blue); color: black; }
+.action-btn.trash { background: #555; color: white; }
+.action-btn.gun { background: var(--neon-pink); color: white; }
+.action-btn:hover { box-shadow: 0 0 10px currentColor; }
 
 /* =========================================
-   DYNAMIC ACTION ANIMATIONS
+   CARDS & ANIMATIONS (The "No Float" rule)
 ========================================= */
-@keyframes drawCard {
-    0% { transform: translateY(100px) scale(0.5); opacity: 0; }
-    100% { transform: translateY(0) scale(1); opacity: 1; }
-}
-.anim-draw { animation: drawCard 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards; }
-
-@keyframes playCard {
-    0% { transform: translateY(-15px) scale(1.05); opacity: 1; z-index: 100; }
-    100% { transform: translate(0, -300px) scale(0.2) rotate(20deg); opacity: 0; }
-}
-.anim-play { animation: playCard 0.4s ease-in forwards !important; pointer-events: none; }
-
-@keyframes damageShake {
-    0%, 100% { transform: translate(0, 0) rotate(0); }
-    10%, 30%, 50%, 70%, 90% { transform: translate(-3px, -2px) rotate(-1deg); }
-    20%, 40%, 60%, 80% { transform: translate(3px, 2px) rotate(1deg); }
-}
-.anim-shake {
-    animation: damageShake 0.4s;
-    box-shadow: 0 0 30px var(--uno-red) !important;
-    border-color: var(--uno-red) !important;
+#hand-cards-list {
+    list-style: none;
+    display: flex;
+    justify-content: center;
+    gap: -10px; /* Negative gap for fan effect */
+    z-index: 20;
+    perspective: 1000px; /* 3D context */
 }
 
-.active-turn {
-    box-shadow: 0 0 15px rgba(57, 255, 20, 0.6) !important;
-    border-color: var(--neon-green) !important;
-    transition: 0.3s;
+.card {
+    background: var(--card-bg);
+    width: 120px;
+    height: 170px;
+    border: 2px solid #444;
+    border-radius: 8px;
+    padding: 10px;
+    display: flex;
+    flex-direction: column;
+    position: relative;
+    cursor: pointer;
+    margin: 0 5px;
+    
+    /* Smooth transition for interaction. NO continuous floating/bobbing animations. */
+    transition: transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.2s;
 }
+
+.card.back {
+    background: repeating-linear-gradient(45deg, #111, #111 10px, #222 10px, #222 20px);
+    border-color: #555;
+    justify-content: center;
+    align-items: center;
+    text-align: center;
+    color: #888;
+    cursor: default;
+}
+
+/* Hover Effect: Move up slightly and glow */
+.card:not(.back):not(.empty):hover {
+    transform: translateY(-15px);
+    box-shadow: 0 0 15px rgba(255, 255, 255, 0.2);
+    z-index: 30;
+}
+
+/* Selected Effect: Move up further, strong neon glow */
+.card.selected {
+    transform: translateY(-30px);
+    box-shadow: 0 0 25px var(--neon-blue);
+    border-color: var(--neon-blue);
+    z-index: 40;
+}
+
+.card-type {
+    font-size: 0.7rem;
+    color: var(--neon-pink);
+    text-transform: uppercase;
+    font-weight: bold;
+    margin-bottom: 5px;
+}
+.card h4 { font-size: 0.9rem; margin-bottom: 5px; }
+.card p { font-size: 0.75rem; color: #ccc; }
+
+/* Placed/Drawn Animation */
+.anim-draw {
+    animation: slideUp 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+}
+
+@keyframes slideUp {
+    0% { transform: translateY(100px); opacity: 0; }
+    100% { transform: translateY(0); opacity: 1; }
+}
+
+/* =========================================
+   RIGHT SIDEBAR (Logs & Chat)
+========================================= */
+#sidebar {
+    flex: 1;
+    max-width: 350px;
+    background: #111;
+    border-left: 2px solid #333;
+    display: flex;
+    flex-direction: column;
+}
+
+.panel {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    padding: 15px;
+    border-bottom: 2px solid #222;
+}
+.panel.chat-panel {
+    flex: 1.2;
+    border-bottom: none;
+}
+
+.panel-header {
+    font-family: var(--font-heading);
+    color: var(--neon-blue);
+    border-bottom: 1px solid #333;
+    padding-bottom: 5px;
+    margin-bottom: 10px;
+    font-size: 1.1rem;
+}
+
+#log-messages, #chat-history {
+    flex-grow: 1;
+    overflow-y: auto;
+    font-size: 0.85rem;
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+#log-messages li em { color: #aaa; }
+
+#chat-history {
+    background: #0a0a0a;
+    padding: 10px;
+    border-radius: 5px;
+    margin-bottom: 10px;
+}
+
+#chat-history p strong {
+    color: var(--neon-pink);
+}
+
+#chat-form {
+    display: flex;
+    gap: 5px;
+}
+
+#chat-input {
+    flex: 1;
+    background: #222;
+    border: 1px solid #444;
+    color: white;
+    padding: 8px;
+    border-radius: 4px;
+}
+
+#btn-send-chat {
+    background: var(--neon-blue);
+    border: none;
+    color: black;
+    padding: 0 15px;
+    font-weight: bold;
+    border-radius: 4px;
+    cursor: pointer;
+}
+
+/* Scrollbar Styling */
+::-webkit-scrollbar { width: 6px; }
+::-webkit-scrollbar-track { background: #111; }
+::-webkit-scrollbar-thumb { background: #444; border-radius: 3px; }
+::-webkit-scrollbar-thumb:hover { background: var(--neon-blue); }
