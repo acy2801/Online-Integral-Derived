@@ -84,6 +84,7 @@ let clientConnections = [];
 let players = []; 
 let botHands = {}; 
 let mainDeck = [];
+let discardPile = [];
 let eventDeck = [];
 let localHand = [];
 let turnIndex = 0;
@@ -91,7 +92,6 @@ let isMyTurn = false;
 let selectedCardIndex = null;
 let activeEvent = null;
 
-// Sanitize inputs to prevent script injections
 function sanitizeHTML(str) {
     return str.replace(/[&<>'"]/g, 
         tag => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' }[tag] || tag)
@@ -241,6 +241,7 @@ function initializeGameHost() {
     });
     
     mainDeck = mainDeck.sort(() => Math.random() - 0.5); 
+    discardPile = [];
     eventDeck = eventDatabase.sort(() => Math.random() - 0.5);
 
     players.forEach(p => {
@@ -257,6 +258,11 @@ function initializeGameHost() {
 
 function drawCardForHostPlayer(pName, amount = 1) {
     for(let i=0; i<amount; i++) {
+        if (mainDeck.length === 0 && discardPile.length > 0) {
+            mainDeck = discardPile.sort(() => Math.random() - 0.5);
+            discardPile = [];
+            addSystemLog("Deck was empty! Reshuffled discard pile into deck.");
+        }
         if (mainDeck.length > 0) {
             const card = mainDeck.pop();
             const p = players.find(x => x.name === pName);
@@ -293,7 +299,6 @@ function checkEliminations() {
             addSystemLog(`☠️ ${p.name} has been eliminated from the mission!`);
         }
     });
-    // Check win condition
     const activePlayers = players.filter(p => p.hp > 0);
     if (activePlayers.length === 1) {
         addSystemLog(`🏆 MISSION ACCOMPLISHED! ${activePlayers[0].name} wins the game!`);
@@ -328,8 +333,10 @@ function dealDamage(target, amount, source) {
 
 function processCardEffect(p, cardId, targetName) {
     const target = targetName ? players.find(x => x.name === targetName) : (players.find(x => x.name !== p.name && x.hp > 0) || p);
+    const cardData = cardDatabase.find(c => c.id === cardId);
+    if (cardData) discardPile.push(cardData);
 
-    if (['Item', 'Curse', 'Trap'].includes(cardDatabase.find(c => c.id === cardId)?.type) && cardId !== 'rx_breach') p.activeCards.push(cardId);
+    if (['Item', 'Curse', 'Trap'].includes(cardData?.type) && cardId !== 'rx_breach') p.activeCards.push(cardId);
     if (cardId === 'rx_breach') p.activeCards.push(cardId);
     if (cardId === 'item_armor') p.status.armor = 2;
 
@@ -377,33 +384,35 @@ function processCardEffect(p, cardId, targetName) {
     }
 }
 
+// SLOWER BOT TURN (2.5s delay for realistic pacing)
 function runBotTurn(bot) {
     if (bot.hp <= 0) {
         advanceTurn();
         return;
     }
-    addSystemLog(`${bot.name} (AI) is taking their turn...`);
+    addSystemLog(`${bot.name} (AI) is thinking...`);
     setTimeout(() => {
         if (!isHost) return;
         drawCardForHostPlayer(bot.name, 1);
         
-        let hand = botHands[bot.name];
-        if (hand && hand.length > 0) {
-            let cardIdx = Math.floor(Math.random() * hand.length);
-            let card = hand.splice(cardIdx, 1)[0];
-            bot.handSize--;
+        setTimeout(() => {
+            let hand = botHands[bot.name];
+            if (hand && hand.length > 0) {
+                let cardIdx = Math.floor(Math.random() * hand.length);
+                let card = hand.splice(cardIdx, 1)[0];
+                bot.handSize--;
 
-            // Prevent bot targeting itself
-            let validTargets = players.filter(x => x.name !== bot.name && x.hp > 0);
-            let randomTarget = validTargets.length > 0 ? validTargets[Math.floor(Math.random() * validTargets.length)] : bot;
+                let validTargets = players.filter(x => x.name !== bot.name && x.hp > 0);
+                let randomTarget = validTargets.length > 0 ? validTargets[Math.floor(Math.random() * validTargets.length)] : bot;
 
-            addSystemLog(`${bot.name} plays ${card.name}!`);
-            document.getElementById('top-discard-card').innerHTML = `<h4>${card.name}</h4>`;
-            processCardEffect(bot, card.id, randomTarget.name);
-        }
-        syncState();
-        advanceTurn();
-    }, 1200);
+                addSystemLog(`${bot.name} plays ${card.name}!`);
+                document.getElementById('top-discard-card').innerHTML = `<h4>${card.name}</h4>`;
+                processCardEffect(bot, card.id, randomTarget.name);
+            }
+            syncState();
+            advanceTurn();
+        }, 1200);
+    }, 1300);
 }
 
 function handleIncomingData(data, senderConn) {
@@ -454,12 +463,10 @@ function handleIncomingData(data, senderConn) {
         }
     }
 
-    // Host-Side Validation for Card Play
     if (data.type === 'PLAY_CARD' && isHost) {
         const p = players.find(x => x.name === data.name);
         if (!p || p.hp <= 0) return;
 
-        // Verify turn unless it's ICBM
         const currentTurnPlayer = players[turnIndex];
         if (data.cardId !== 'act_icbm' && currentTurnPlayer.name !== p.name) return;
 
@@ -515,7 +522,6 @@ function advanceTurn() {
         }
     }
 
-    // Find next living player
     let attempts = 0;
     do {
         turnIndex++;
