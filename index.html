@@ -3,127 +3,140 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Card Game - Space Table UI</title>
+    <title>Integral Derived</title>
+    
+    <!-- Google Fonts for Space Theme -->
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Roboto:wght@300;400;700&display=swap" rel="stylesheet">
+    
+    <!-- Link to your CSS file -->
     <link rel="stylesheet" href="styles.css">
-    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700&family=Roboto:wght@400;700&display=swap" rel="stylesheet">
-    <script src="https://unpkg.com/peerjs@1.4.7/dist/peerjs.min.js"></script>
+    
+    <!-- PeerJS Networking Library -->
+    <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
 </head>
 <body>
 
-    <!-- LOBBY SCREEN -->
+    <!-- =========================================
+         LOBBY SCREEN
+    ========================================= -->
     <div id="lobby-screen" class="screen">
-        
-        <!-- View 1: Initial Name & Choice -->
-        <div id="view-init" class="lobby-box">
-            <h1>TABLETOP BRAWL</h1>
-            <div class="input-group">
-                <label for="player-name">Your Player Name</label>
-                <input type="text" id="player-name" placeholder="Enter name...">
-            </div>
-            <div class="button-group">
-                <button id="btn-goto-host" class="neon-btn host-btn">Host Room</button>
-                <button id="btn-goto-join" class="neon-btn join-btn">Join Room</button>
-            </div>
-        </div>
-
-        <!-- View 2: Host Creates Room Code -->
-        <div id="view-host" class="lobby-box" style="display: none;">
-            <h2>Host a Game</h2>
-            <div class="input-group">
-                <label for="host-room-code">Create Room Code</label>
-                <input type="text" id="host-room-code" placeholder="e.g. SPACE123">
-            </div>
-            <div class="button-group">
-                <button id="btn-create-room" class="neon-btn host-btn">Create Lobby</button>
-                <button class="neon-btn btn-back">Back</button>
-            </div>
-        </div>
-
-        <!-- View 3: Player Joins Room -->
-        <div id="view-join" class="lobby-box" style="display: none;">
-            <h2>Join a Game</h2>
-            <div class="input-group">
-                <label for="join-room-code">Enter Room Code</label>
-                <input type="text" id="join-room-code" placeholder="e.g. SPACE123">
-            </div>
-            <div class="button-group">
-                <button id="btn-join-room" class="neon-btn join-btn">Connect</button>
-                <button class="neon-btn btn-back">Back</button>
-            </div>
-        </div>
-
-        <!-- View 4: Waiting Lobby -->
-        <div id="view-waiting" class="lobby-box" style="display: none;">
-            <h2 id="lobby-room-title">Room: ----</h2>
-            <div class="lobby-players-container">
-                <h3>Players Connected:</h3>
-                <ul id="lobby-players-list">
-                    <!-- Connected players appear here -->
-                </ul>
-            </div>
+        <div class="lobby-box">
             
-            <div class="button-group">
-                <button id="btn-start-game" class="neon-btn host-btn" style="display: none;">Start Game</button>
+            <!-- INIT VIEW: Enter Name -->
+            <div id="view-init">
+                <h1>Integral Derived</h1>
+                <div class="input-group">
+                    <label>Enter Astronaut Name</label>
+                    <input type="text" id="player-name" placeholder="Name..." autocomplete="off">
+                </div>
+                <div class="button-group">
+                    <button id="btn-goto-host" class="neon-btn host-btn">Host Game</button>
+                    <button id="btn-goto-join" class="neon-btn join-btn">Join Game</button>
+                </div>
             </div>
-            <p id="lobby-waiting-msg" style="display: none; color: var(--neon-pink); margin-top: 15px; font-weight: bold;">Waiting for Host to start the game...</p>
-        </div>
 
+            <!-- HOST VIEW: Create Room -->
+            <div id="view-host" style="display: none;">
+                <h2>Host a Server</h2>
+                <div class="input-group">
+                    <label>Create Room Code</label>
+                    <input type="text" id="host-room-code" placeholder="e.g. ALPHA">
+                </div>
+                <div class="button-group">
+                    <button class="neon-btn btn-back">Back</button>
+                    <button id="btn-create-room" class="neon-btn host-btn">Create Lobby</button>
+                </div>
+            </div>
+
+            <!-- JOIN VIEW: Connect to Room -->
+            <div id="view-join" style="display: none;">
+                <h2>Join a Server</h2>
+                <div class="input-group">
+                    <label>Enter Room Code</label>
+                    <input type="text" id="join-room-code" placeholder="e.g. ALPHA">
+                </div>
+                <div class="button-group">
+                    <button class="neon-btn btn-back">Back</button>
+                    <button id="btn-join-room" class="neon-btn join-btn">Connect</button>
+                </div>
+            </div>
+
+            <!-- WAITING ROOM VIEW -->
+            <div id="view-waiting" style="display: none;">
+                <h2 id="lobby-room-title">Room: ---</h2>
+                <p id="lobby-waiting-msg" style="display:none; color:var(--neon-green); margin-bottom:15px;">Waiting for host to start...</p>
+                
+                <div class="lobby-players-container">
+                    <h3>Crew in Lobby:</h3>
+                    <ul id="lobby-players-list"></ul>
+                </div>
+                
+                <div class="button-group">
+                    <button id="btn-start-game" class="neon-btn host-btn" style="display:none; width:100%;">LAUNCH MISSION</button>
+                </div>
+            </div>
+
+        </div>
     </div>
 
-    <!-- MAIN GAME SCREEN -->
+    <!-- =========================================
+         MAIN GAME SCREEN
+    ========================================= -->
     <div id="game-screen" class="screen" style="display: none;">
         
-        <!-- LEFT: GAME BOARD -->
+        <!-- LEFT: Game Table -->
         <div id="table-area">
             
-            <!-- Opponents around the top edge of the table -->
+            <!-- Opponents appear here -->
             <div id="opponents-grid"></div>
 
-            <!-- Center Table: Deck, Discard, Events -->
+            <!-- Center Table: Deck & Discard -->
             <div id="center-table">
-                <div class="deck-zone">
-                    <div class="card back">DECK<br><span id="deck-count">0</span></div>
+                <div class="event-zone">
+                    <h3>Cards in Deck</h3>
+                    <h2 id="deck-count" style="color:var(--neon-blue);">0</h2>
                 </div>
-                <div class="discard-zone">
-                    <div id="top-discard-card" class="card empty">Discard<br>Pile</div>
+                
+                <div class="card empty" id="top-discard-card">
+                    <h4>Discard Pile</h4>
                 </div>
+
                 <div class="event-zone">
                     <h3>Active Event</h3>
-                    <p id="active-event-display">None</p>
+                    <p id="active-event-display" style="color:var(--neon-pink); font-weight:bold;">None</p>
                 </div>
             </div>
 
-            <!-- Local Player at the bottom -->
+            <!-- Local Player Zone -->
             <div id="local-player-zone">
                 <div class="local-stats">
-                    <h2>You</h2>
-                    <p class="health-badge">HP: <span id="my-hp">10</span> / 10</p>
-                    <div id="my-active-board" class="board-cards"></div>
+                    <h3>HP: <span id="my-hp" class="health-badge">10</span></h3>
+                    <div id="my-active-board" style="margin-top:5px; height: 30px;"></div>
                 </div>
 
                 <div class="action-bar">
-                    <button id="btn-play" class="action-btn play">Play Selected</button>
+                    <button id="btn-play" class="action-btn play">Play Card</button>
                     <button id="btn-discard" class="action-btn trash">Discard</button>
                     <button id="btn-fire-gun" class="action-btn gun">Fire Gun</button>
                 </div>
 
-                <!-- My Hand -->
+                <!-- Hand Cards -->
                 <ul id="hand-cards-list"></ul>
             </div>
         </div>
 
-        <!-- RIGHT: SIDEBAR (Log & Chat) -->
+        <!-- RIGHT: Sidebar for Logs & Chat -->
         <div id="sidebar">
             <div class="panel">
-                <div class="panel-header">Game Log</div>
+                <h3 class="panel-header">System Log</h3>
                 <ul id="log-messages"></ul>
             </div>
             
             <div class="panel chat-panel">
-                <div class="panel-header">Chat</div>
+                <h3 class="panel-header">Comm Channel</h3>
                 <div id="chat-history"></div>
                 <form id="chat-form">
-                    <input type="text" id="chat-input" placeholder="Trash talk here..." autocomplete="off">
+                    <input type="text" id="chat-input" placeholder="Transmit message..." autocomplete="off">
                     <button type="submit" id="btn-send-chat">Send</button>
                 </form>
             </div>
@@ -131,6 +144,7 @@
 
     </div>
 
+    <!-- Link to your JavaScript logic -->
     <script src="script.js"></script>
 </body>
 </html>
