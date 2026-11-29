@@ -4,25 +4,16 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Integral Derived</title>
-    
-    <!-- Google Fonts for Space Theme -->
     <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Roboto:wght@300;400;700&display=swap" rel="stylesheet">
-    
-    <!-- Link to your CSS file -->
-    <link rel="stylesheet" href="style.css">
-    
-    <!-- PeerJS Networking Library -->
+    <link rel="stylesheet" href="styles.css">
     <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
 </head>
 <body>
 
-    <!-- =========================================
-         LOBBY SCREEN
-    ========================================= -->
+    <!-- LOBBY SCREEN -->
     <div id="lobby-screen" class="screen">
         <div class="lobby-box">
             
-            <!-- INIT VIEW: Enter Name -->
             <div id="view-init">
                 <h1>Integral Derived</h1>
                 <div class="input-group">
@@ -33,9 +24,11 @@
                     <button id="btn-goto-host" class="neon-btn host-btn">Host Game</button>
                     <button id="btn-goto-join" class="neon-btn join-btn">Join Game</button>
                 </div>
+                <div class="button-group" style="margin-top: 15px;">
+                    <button id="btn-play-bots" class="neon-btn" style="border-color: var(--neon-green); color: var(--neon-green);">Play vs AI Bots (Solo)</button>
+                </div>
             </div>
 
-            <!-- HOST VIEW: Create Room -->
             <div id="view-host" style="display: none;">
                 <h2>Host a Server</h2>
                 <div class="input-group">
@@ -48,7 +41,6 @@
                 </div>
             </div>
 
-            <!-- JOIN VIEW: Connect to Room -->
             <div id="view-join" style="display: none;">
                 <h2>Join a Server</h2>
                 <div class="input-group">
@@ -61,7 +53,6 @@
                 </div>
             </div>
 
-            <!-- WAITING ROOM VIEW -->
             <div id="view-waiting" style="display: none;">
                 <h2 id="lobby-room-title">Room: ---</h2>
                 <p id="lobby-waiting-msg" style="display:none; color:var(--neon-green); margin-bottom:15px;">Waiting for host to start...</p>
@@ -79,18 +70,12 @@
         </div>
     </div>
 
-    <!-- =========================================
-         MAIN GAME SCREEN
-    ========================================= -->
+    <!-- MAIN GAME SCREEN -->
     <div id="game-screen" class="screen" style="display: none;">
         
-        <!-- LEFT: Game Table -->
         <div id="table-area">
-            
-            <!-- Opponents appear here -->
             <div id="opponents-grid"></div>
 
-            <!-- Center Table: Deck & Discard -->
             <div id="center-table">
                 <div class="event-zone">
                     <h3>Cards in Deck</h3>
@@ -107,25 +92,21 @@
                 </div>
             </div>
 
-            <!-- Local Player Zone -->
             <div id="local-player-zone">
                 <div class="local-stats">
                     <h3>HP: <span id="my-hp" class="health-badge">10</span></h3>
-                    <div id="my-active-board" style="margin-top:5px; height: 30px;"></div>
+                    <div id="my-active-board" style="margin-top:5px; min-height: 35px;"></div>
                 </div>
 
                 <div class="action-bar">
                     <button id="btn-play" class="action-btn play">Play Card</button>
                     <button id="btn-discard" class="action-btn trash">Discard</button>
-                    <button id="btn-fire-gun" class="action-btn gun">Fire Gun</button>
                 </div>
 
-                <!-- Hand Cards -->
                 <ul id="hand-cards-list"></ul>
             </div>
         </div>
 
-        <!-- RIGHT: Sidebar for Logs & Chat -->
         <div id="sidebar">
             <div class="panel">
                 <h3 class="panel-header">System Log</h3>
@@ -144,7 +125,6 @@
 
     </div>
 
-    <!-- Link to your JavaScript logic -->
     <script src="script.js"></script>
 </body>
 </html>
