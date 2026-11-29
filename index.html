@@ -14,6 +14,7 @@
     <div id="lobby-screen" class="screen">
         <div class="lobby-box">
             
+            <p id="network-status" role="status" style="margin-bottom:12px; color:var(--neon-green)">Multiplayer fix · v1</p>
             <div id="view-init">
                 <h1>Integral Derived</h1>
                 <div class="input-group">
@@ -60,6 +61,7 @@
                 <div class="lobby-players-container">
                     <h3>Crew in Lobby:</h3>
                     <ul id="lobby-players-list"></ul>
+                    <button id="btn-leave-lobby" class="neon-btn btn-back" style="margin-top:10px; padding:7px">Leave lobby</button>
                 </div>
                 
                 <div class="button-group">
@@ -74,6 +76,7 @@
     <div id="game-screen" class="screen" style="display: none;">
         
         <div id="table-area">
+            <button id="btn-leave" class="action-btn trash" style="align-self:flex-end; margin:6px">Leave game</button>
             <div id="opponents-grid"></div>
 
             <div id="center-table">
@@ -90,16 +93,19 @@
 
                 <div class="event-zone">
                     <h3>Active Event</h3>
-                    <p id="active-event-display" style="color:var(--neon-pink); font-weight:bold;">None</p>
+                    <p id="active-event-display" style="color:var(--neon-pink); font-weight:bold;">Not enabled in this build</p>
                 </div>
             </div>
 
             <div id="local-player-zone">
+                <p id="turn-status" role="status" style="margin-bottom:8px; font-weight:bold"></p>
                 <div class="action-bar">
                     <button id="btn-play" class="action-btn play">Play Card</button>
+                    <button id="btn-pass" class="action-btn trash">Pass</button>
                     <button id="btn-discard" class="action-btn trash">Discard</button>
                 </div>
 
+                <label id="target-label" style="margin-bottom:8px">Target: <select id="target-select"></select></label>
                 <div class="local-stats">
                     <h3>HP: <span id="my-hp" class="health-badge">10</span></h3>
                     <div id="my-active-board" style="margin-top:3px; min-height: 30px;"></div>

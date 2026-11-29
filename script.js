@@ -73,562 +73,198 @@ const eventDatabase = [
     { id: 'ev_lottery', name: 'The Lottery', text: '50% Draw 2, 50% Take 2 DMG.' }
 ];
 
-let currentPlayerName = "";
-let currentRoomCode = "";
-let peer;
-let isHost = false;
-let isSinglePlayer = false;
-let hostConnection = null; 
-let clientConnections = []; 
-
-let players = []; 
-let botHands = {}; 
-let mainDeck = [];
-let discardPile = [];
-let eventDeck = [];
-let localHand = [];
-let turnIndex = 0;
-let isMyTurn = false;
-let selectedCardIndex = null;
-let activeEvent = null;
-
-function sanitizeHTML(str) {
-    return str.replace(/[&<>'"]/g, 
-        tag => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' }[tag] || tag)
-    );
+// Host-authoritative room and game protocol. Guests only receive their own hand.
+const VERSION = 1;
+const MAX_PLAYERS = 6;
+const $ = id => document.getElementById(id);
+const networkStatus = $('network-status');
+const targetSelect = $('target-select');
+const btnPass = $('btn-pass');
+const supported = new Set(['item_gun','item_bullet','item_potato','item_armor','act_line','act_67','act_hcl','act_naoh','act_johnny','act_mult','act_icbm','act_domain','rx_breach','curse_berserk','curse_sloth']);
+const cardById = Object.fromEntries(cardDatabase.map(c => [c.id,c]));
+const counts = {item_gun:3,item_bullet:5,act_hcl:3,act_naoh:3};
+let peer, hostConnection, isHost = false, myId = '', myName = '', roomCode = '';
+let connections = new Map(), roster = [], game = null, snapshot = null;
+let selected = null, pending = false, connectionTimer, botTimer, serial = 0, failed = false;
+function say(s) { networkStatus.textContent = s; }
+function showView(view) { [viewInit,viewHost,viewJoin,viewWaiting].forEach(v=>v.style.display=v===view?'block':'none'); }
+function nameInput() { const n=playerNameInput.value.trim().slice(0,15); if(!n){say('Enter a player name.');return false;} myName=n; return true; }
+function roomInput(el) { const r=el.value.trim().toUpperCase(); if(!/^[A-Z0-9-]{1,10}$/.test(r)){say('Use 1–10 letters, numbers or hyphens for the room code.');return null;} return r; }
+function send(conn,msg) { if(conn?.open) { try {conn.send(msg);} catch(e) {console.warn(e);} } }
+function multicast(msg) { for(const c of connections.values()) send(c,msg); }
+function fail(message) {
+    if(failed)return; failed=true; clearTimeout(connectionTimer); clearTimeout(botTimer);
+    say(message); pending=false;
+    if(peer && !peer.destroyed) peer.destroy();
+    if(gameScreen.style.display==='flex') { $('turn-status').textContent=message+' — leave to try again.'; btnPlay.disabled=btnDiscard.disabled=btnPass.disabled=true; }
+    else { btnCreateRoom.disabled=btnJoinRoom.disabled=false; btnCreateRoom.textContent='Create Lobby'; btnJoinRoom.textContent='Connect'; showView(viewInit); }
 }
-
-btnGotoHost.addEventListener('click', () => {
-    if (!playerNameInput.value.trim()) return alert("Enter player name.");
-    currentPlayerName = sanitizeHTML(playerNameInput.value.trim());
-    viewInit.style.display = 'none';
-    viewHost.style.display = 'block';
-});
-
-btnGotoJoin.addEventListener('click', () => {
-    if (!playerNameInput.value.trim()) return alert("Enter player name.");
-    currentPlayerName = sanitizeHTML(playerNameInput.value.trim());
-    viewInit.style.display = 'none';
-    viewJoin.style.display = 'block';
-});
-
-btnPlayBots.addEventListener('click', () => {
-    if (!playerNameInput.value.trim()) return alert("Enter player name.");
-    currentPlayerName = sanitizeHTML(playerNameInput.value.trim());
-    isSinglePlayer = true;
-    isHost = true;
-    
-    players.push(createPlayer(currentPlayerName));
-    players.push(createPlayer("Bot Alpha"));
-    players.push(createPlayer("Bot Beta"));
-    
-    botHands["Bot Alpha"] = [];
-    botHands["Bot Beta"] = [];
-
-    initializeGameHost();
-    launchGameUI();
-    addSystemLog("Solo mode vs AI Bots initialized!");
-});
-
-btnsBack.forEach(btn => btn.addEventListener('click', () => {
-    viewHost.style.display = 'none';
-    viewJoin.style.display = 'none';
-    viewInit.style.display = 'block';
-}));
-
-btnCreateRoom.addEventListener('click', () => {
-    const room = sanitizeHTML(hostRoomCodeInput.value.trim().toUpperCase());
-    if (!room) return alert("Enter room code.");
-    currentRoomCode = `IDGAME-${room}`;
-    btnCreateRoom.innerText = "Creating...";
-    btnCreateRoom.disabled = true;
-
-    peer = new Peer(currentRoomCode);
-    peer.on('open', () => {
-        isHost = true;
-        players.push(createPlayer(currentPlayerName));
-        viewHost.style.display = 'none';
-        viewWaiting.style.display = 'block';
-        lobbyTitle.innerText = `Room: ${room}`;
-        btnStartGame.style.display = 'block';
-        updateLobbyList();
-
-        peer.on('connection', (conn) => {
-            clientConnections.push(conn);
-            conn.on('open', () => conn.on('data', (data) => handleIncomingData(data, conn)));
-        });
-    });
-    peer.on('error', () => {
-        alert("Room code taken.");
-        btnCreateRoom.innerText = "Create Lobby";
-        btnCreateRoom.disabled = false;
-    });
-});
-
-btnJoinRoom.addEventListener('click', () => {
-    const room = sanitizeHTML(joinRoomCodeInput.value.trim().toUpperCase());
-    if (!room) return alert("Enter room code.");
-    currentRoomCode = `IDGAME-${room}`;
-    btnJoinRoom.innerText = "Connecting...";
-    btnJoinRoom.disabled = true;
-
-    peer = new Peer();
-    peer.on('open', () => {
-        isHost = false;
-        hostConnection = peer.connect(currentRoomCode);
-        hostConnection.on('open', () => {
-            viewJoin.style.display = 'none';
-            viewWaiting.style.display = 'block';
-            lobbyTitle.innerText = `Room: ${room}`;
-            lobbyWaitingMsg.style.display = 'block';
-            hostConnection.send({ type: 'JOIN', name: currentPlayerName });
-        });
-        hostConnection.on('data', (data) => handleIncomingData(data));
-        hostConnection.on('error', () => {
-            alert("Connection failed.");
-            btnJoinRoom.innerText = "Connect";
-            btnJoinRoom.disabled = false;
-        });
-    });
-});
-
-btnStartGame.addEventListener('click', () => {
-    if (!isHost) return;
-    initializeGameHost();
-    broadcast({ type: 'START_GAME' });
-    launchGameUI();
-});
-
-function createPlayer(name) {
-    return { 
-        name: name, hp: 10, handSize: 0, activeCards: [], isSkipped: false, 
-        cardsPlayedThisTurn: 0, delayedAttacks: [], delayedChemicals: [], 
-        status: { armor: 0, doubleDmg: false, johnny: 0, potato: 0 }
-    };
-}
-
-function updateLobbyList() {
-    lobbyPlayersList.innerHTML = players.map(p => `<li>${p.name}</li>`).join('');
-}
-
-function launchGameUI() {
-    lobbyScreen.style.display = "none";
-    gameScreen.style.display = "flex";
-}
-
-function broadcast(data) {
-    if (isSinglePlayer) {
-        handleIncomingData(data);
-    } else if (isHost) {
-        clientConnections.forEach(conn => conn.send(data));
-        handleIncomingData(data); 
-    } else if (hostConnection) {
-        hostConnection.send(data);
-    }
-}
-
-function initializeGameHost() {
-    const addCards = (id, count) => { for(let i=0; i<count; i++) mainDeck.push(cardDatabase.find(c => c.id === id)); };
-    
-    addCards('item_gun', 3);
-    addCards('item_bullet', 5);
-    addCards('item_benzene', 2);
-    addCards('act_hcl', 3);
-    addCards('act_naoh', 3);
-
-    cardDatabase.forEach(c => { 
-        if (!['item_gun','item_bullet','item_benzene','act_hcl','act_naoh'].includes(c.id)) addCards(c.id, 1); 
-    });
-    
-    mainDeck = mainDeck.sort(() => Math.random() - 0.5); 
-    discardPile = [];
-    eventDeck = eventDatabase.sort(() => Math.random() - 0.5);
-
-    players.forEach(p => {
-        if (isSinglePlayer && p.name !== currentPlayerName) {
-            botHands[p.name] = [mainDeck.pop(), mainDeck.pop()];
-            p.handSize = 2;
-        } else {
-            drawCardForHostPlayer(p.name, 2);
+function beginNetwork(host, r) {
+    if(typeof Peer!=='function'){say('PeerJS did not load. Check your internet or content blocker.');return;}
+    failed=false; game=null; snapshot=null; roster=[]; connections=new Map(); hostConnection=null; isHost=host; roomCode=r;
+    const button=host?btnCreateRoom:btnJoinRoom; button.disabled=true; button.textContent=host?'Creating…':'Connecting…'; say('Connecting to PeerJS…');
+    try { peer=host?new Peer('IDGAME-V1-'+r):new Peer(); } catch(e){fail('Cannot initialize connection.');return;}
+    connectionTimer=setTimeout(()=>fail('Connection timed out. Try a new room or network.'),20000);
+    peer.on('error', e=>{ if(failed)return; if(game && isHost && e.type!=='unavailable-id') { addLog('Signaling warning: '+e.type); return; } fail(e.type==='unavailable-id'?'Room code is taken. Try another.':e.type==='peer-unavailable'?'Room not found. Check the code and keep the host open.':'Connection error: '+(e.type||'unknown')); });
+    peer.on('disconnected',()=>{ if(failed || peer.destroyed)return; say('Signaling disconnected; trying to reconnect.'); try{peer.reconnect();}catch(e){} });
+    if(host) peer.on('connection',registerGuest);
+    peer.on('open',id=>{
+        if(failed)return;
+        myId=id;
+        if(host){clearTimeout(connectionTimer); roster=[{id,name:myName,bot:false}]; showView(viewWaiting); lobbyTitle.textContent='Room: '+r; btnStartGame.style.display='block'; lobbyWaitingMsg.style.display='block'; lobbyWaitingMsg.textContent='Share this code. At least two players are needed.'; say('Room ready. Keep this tab open.'); publishLobby();}
+        else {
+            hostConnection=peer.connect('IDGAME-V1-'+r,{reliable:true});
+            hostConnection.on('data',receiveFromHost);
+            hostConnection.on('open',()=>send(hostConnection,{type:'JOIN',version:VERSION,name:myName}));
+            hostConnection.on('close',()=>fail('Host disconnected.'));
+            hostConnection.on('error',()=>fail('Peer connection failed. Try another network.'));
         }
     });
-
-    syncState();
 }
-
-function drawCardForHostPlayer(pName, amount = 1) {
-    for(let i=0; i<amount; i++) {
-        if (mainDeck.length === 0 && discardPile.length > 0) {
-            mainDeck = discardPile.sort(() => Math.random() - 0.5);
-            discardPile = [];
-            addSystemLog("Deck was empty! Reshuffled discard pile into deck.");
+function registerGuest(conn) {
+    let admitted=false;
+    const timeout=setTimeout(()=>{if(!admitted)conn.close();},15000);
+    conn.on('data', msg=>{
+        if(!msg || typeof msg!=='object')return;
+        if(!admitted){
+            if(msg.type!=='JOIN')return;
+            const n=typeof msg.name==='string'?msg.name.trim().slice(0,15):'';
+            let error=msg.version!==VERSION?'Game versions differ. Refresh both devices.':game?'Match already started.':!n?'Name required.':roster.length>=MAX_PLAYERS?'Room is full.':connections.has(conn.peer)||roster.some(p=>p.name.toLowerCase()===n.toLowerCase())?'Name or connection already in use.':'';
+            if(error){send(conn,{type:'REJECT',message:error});setTimeout(()=>conn.close(),500);return;}
+            admitted=true; clearTimeout(timeout); connections.set(conn.peer,conn); roster.push({id:conn.peer,name:n,bot:false});
+            send(conn,{type:'ACCEPT',id:conn.peer}); publishLobby(); return;
         }
-        if (mainDeck.length > 0) {
-            const card = mainDeck.pop();
-            const p = players.find(x => x.name === pName);
-            if (!p) continue;
-            p.handSize++;
-            if (pName === currentPlayerName) { 
-                localHand.push(card); 
-                renderLocalHand(); 
-            } else if (isSinglePlayer && botHands[pName]) {
-                botHands[pName].push(card);
-            } else { 
-                broadcast({ type: 'RECEIVE_CARD', card: card, target: pName }); 
-            }
-        }
-    }
-    syncState();
-}
-
-function syncState() {
-    if (!isHost) return;
-    broadcast({ 
-        type: 'SYNC_STATE', 
-        players: players, 
-        deckCount: mainDeck.length, 
-        turnIndex: turnIndex,
-        activeEvent: activeEvent ? activeEvent.name : "None"
+        if(connections.get(conn.peer)===conn) handleAction(conn.peer,msg);
     });
+    const closed=()=>{clearTimeout(timeout);if(!admitted||connections.get(conn.peer)!==conn)return;connections.delete(conn.peer);if(!game){roster=roster.filter(p=>p.id!==conn.peer);publishLobby();return;}const p=getPlayer(conn.peer);if(p){p.connected=false;if(!game.over){p.hp=0;log(p.name+' disconnected and forfeited.');checkEnd();if(!game.over&&current()?.id===p.id)advance();else publishState();}else publishState();}};
+    conn.on('close',closed);conn.on('error',()=>{closed();conn.close();});
 }
-
-function checkEliminations() {
-    players.forEach(p => {
-        if (p.hp <= 0 && p.hp !== 'ELIMINATED') {
-            p.hp = 0;
-            addSystemLog(`☠️ ${p.name} has been eliminated from the mission!`);
-        }
-    });
-    const activePlayers = players.filter(p => p.hp > 0);
-    if (activePlayers.length === 1) {
-        addSystemLog(`🏆 MISSION ACCOMPLISHED! ${activePlayers[0].name} wins the game!`);
-    }
-}
-
-function dealDamage(target, amount, source) {
-    if (!target || target.hp <= 0) return;
-    let finalDmg = amount;
-    const isBreach = source && source.activeCards.includes('rx_breach');
-    
-    if (target.status.doubleDmg || target.activeCards.includes('curse_berserk')) finalDmg *= 2;
-    if (source && (source.status.doubleDmg || source.activeCards.includes('curse_berserk'))) finalDmg *= 2;
-    
-    if (source && source.activeCards.includes('curse_sloth') && amount > 0) {
-        addSystemLog(`Sloth: ${source.name}'s attack is delayed!`);
-        target.delayedAttacks.push({ dmg: finalDmg + 2, source: source.name });
-        return; 
-    }
-
-    if (target.status.armor > 0 && finalDmg <= 2 && !isBreach) {
-        target.status.armor--;
-        addSystemLog(`${target.name}'s Armor absorbed the hit!`);
-        if (target.status.armor <= 0) target.activeCards = target.activeCards.filter(c => c !== 'item_armor');
-        return;
-    }
-
-    target.hp = Math.max(0, target.hp - finalDmg);
-    broadcast({ type: 'TRIGGER_SHAKE', targetName: target.name });
-    checkEliminations();
-}
-
-function processCardEffect(p, cardId, targetName) {
-    const target = targetName ? players.find(x => x.name === targetName) : (players.find(x => x.name !== p.name && x.hp > 0) || p);
-    const cardData = cardDatabase.find(c => c.id === cardId);
-    if (cardData) discardPile.push(cardData);
-
-    if (['Item', 'Curse', 'Trap'].includes(cardData?.type) && cardId !== 'rx_breach') p.activeCards.push(cardId);
-    if (cardId === 'rx_breach') p.activeCards.push(cardId);
-    if (cardId === 'item_armor') p.status.armor = 2;
-
-    switch(cardId) {
-        case 'item_gun':
-            addSystemLog(`${p.name} placed a Gun on the table!`);
-            break;
-        case 'item_bullet':
-            if (p.activeCards.includes('item_gun')) {
-                if (target) {
-                    addSystemLog(`💥 ${p.name} fired a Bullet from their Gun at ${target.name}!`);
-                    dealDamage(target, 4, p);
-                }
-            } else {
-                addSystemLog(`${p.name} loaded a Bullet. Extra turn!`);
-                p.isSkipped = false;
-            }
-            break;
-        case 'act_hcl': 
-            if(target) {
-                target.delayedChemicals.push({ name: 'HCl', dmg: 3, source: p.name });
-                addSystemLog(`${p.name} placed HCl in front of ${target.name}. Triggers at end of their turn!`);
-            }
-            break;
-        case 'act_naoh': 
-            if(target) {
-                target.delayedChemicals.push({ name: 'NaOH', dmg: 3, source: p.name });
-                addSystemLog(`${p.name} placed NaOH in front of ${target.name}. Triggers at end of their turn!`);
-            }
-            break;
-        case 'act_line': players.forEach(t => dealDamage(t, 1, p)); break;
-        case 'act_icbm': 
-            if(target) {
-                addSystemLog(`🚀 ICBM LAUNCHED! ${p.name} hits ${target.name} for 5 DMG and discards hand!`);
-                dealDamage(target, 5, p);
-                if (p.name === currentPlayerName) {
-                    localHand = [];
-                    renderLocalHand();
-                } else {
-                    p.handSize = 0;
-                }
-            }
-            break;
-        case 'act_domain': p.hp = Math.min(10, p.hp + 3); break;
+function receiveFromHost(msg) {
+    if(!msg||failed)return;
+    switch(msg.type){
+        case 'REJECT': fail(msg.message);break;
+        case 'ACCEPT': clearTimeout(connectionTimer);myId=msg.id;showView(viewWaiting);lobbyTitle.textContent='Room: '+roomCode;btnStartGame.style.display='none';lobbyWaitingMsg.style.display='block';lobbyWaitingMsg.textContent='Waiting for host to start…';say('Connected to host.');break;
+        case 'LOBBY': roster=msg.players;renderLobby();break;
+        case 'STATE': applyState(msg);break;
+        case 'LOG': addLog(msg.message);break;
+        case 'CHAT': addChat(msg);break;
+        case 'ERROR': pending=false;addLog(msg.message);renderState();break;
+        case 'SHAKE': shake(msg.id);break;
     }
 }
-
-// SLOWER BOT TURN (2.5s delay for realistic pacing)
-function runBotTurn(bot) {
-    if (bot.hp <= 0) {
-        advanceTurn();
-        return;
-    }
-    addSystemLog(`${bot.name} (AI) is thinking...`);
-    setTimeout(() => {
-        if (!isHost) return;
-        drawCardForHostPlayer(bot.name, 1);
-        
-        setTimeout(() => {
-            let hand = botHands[bot.name];
-            if (hand && hand.length > 0) {
-                let cardIdx = Math.floor(Math.random() * hand.length);
-                let card = hand.splice(cardIdx, 1)[0];
-                bot.handSize--;
-
-                let validTargets = players.filter(x => x.name !== bot.name && x.hp > 0);
-                let randomTarget = validTargets.length > 0 ? validTargets[Math.floor(Math.random() * validTargets.length)] : bot;
-
-                addSystemLog(`${bot.name} plays ${card.name}!`);
-                document.getElementById('top-discard-card').innerHTML = `<h4>${card.name}</h4>`;
-                processCardEffect(bot, card.id, randomTarget.name);
-            }
-            syncState();
-            advanceTurn();
-        }, 1200);
-    }, 1300);
+function publishLobby(){renderLobby();multicast({type:'LOBBY',players:roster});}
+function renderLobby(){lobbyPlayersList.replaceChildren();for(const p of roster){const li=document.createElement('li');li.textContent=p.name;lobbyPlayersList.append(li);}btnStartGame.disabled=roster.length<2;}
+btnGotoHost.onclick=()=>{if(nameInput())showView(viewHost);};
+btnGotoJoin.onclick=()=>{if(nameInput())showView(viewJoin);};
+btnsBack.forEach(b=>b.onclick=()=>{if(peer&&!peer.destroyed){failed=true;peer.destroy();clearTimeout(connectionTimer);}showView(viewInit);});
+btnCreateRoom.onclick=()=>{const r=roomInput(hostRoomCodeInput);if(r)beginNetwork(true,r);};
+btnJoinRoom.onclick=()=>{const r=roomInput(joinRoomCodeInput);if(r)beginNetwork(false,r);};
+btnPlayBots.onclick=()=>{if(!nameInput())return;failed=false;isHost=true;myId='local';connections=new Map();roster=[{id:myId,name:myName,bot:false},{id:'bot1',name:'Bot Alpha',bot:true},{id:'bot2',name:'Bot Beta',bot:true}];startGame();};
+btnStartGame.onclick=()=>{if(isHost&&!game&&roster.length>=2)startGame();};
+$('btn-leave').onclick=$('btn-leave-lobby').onclick=()=>{if(peer&&!peer.destroyed){failed=true;peer.destroy();}location.reload();};
+function shuffled(a){for(let i=a.length-1;i>0;i--){let j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
+function startGame(){
+    serial=0;
+    const deck=[];for(const id of supported){for(let i=0;i<(counts[id]||1);i++)deck.push(id);}
+    game={players:roster.map(p=>({...p,hp:10,connected:true,hand:[],board:[],chem:[],delayed:[],armor:0,potato:0,johnny:0,mult:false})),deck:shuffled(deck),discard:[],turn:0,token:0,over:false,winner:null,reason:'',top:null};
+    for(const p of game.players)draw(p,2);
+    beginTurn();
+    log('Mission started! Each turn: draw one, then play, discard, or pass.');
 }
-
-function handleIncomingData(data, senderConn) {
-    if (data.type === 'JOIN' && isHost) {
-        players.push(createPlayer(data.name));
-        broadcast({ type: 'LOBBY_UPDATE', players: players });
-    }
-    if (data.type === 'LOBBY_UPDATE') {
-        players = data.players;
-        updateLobbyList();
-    }
-    if (data.type === 'START_GAME' && !isHost) {
-        launchGameUI();
-    }
-    
-    if (data.type === 'SYNC_STATE') {
-        players = data.players;
-        document.getElementById('deck-count').innerText = data.deckCount;
-        if(document.getElementById('active-event-display')) document.getElementById('active-event-display').innerText = data.activeEvent;
-        
-        updateOpponentsGrid();
-        updateLocalStats();
-        
-        const currentTurnPlayer = players[turnIndex];
-        if (currentTurnPlayer && currentTurnPlayer.hp <= 0) {
-            if (isHost) advanceTurn();
-            return;
-        }
-
-        if (currentTurnPlayer && currentTurnPlayer.name === currentPlayerName && !isMyTurn) {
-            startMyTurn();
-        } else if (currentTurnPlayer && currentTurnPlayer.name !== currentPlayerName) {
-            isMyTurn = false;
-            if (isHost && currentTurnPlayer.name.startsWith("Bot")) {
-                runBotTurn(currentTurnPlayer);
-            }
-        }
-    }
-
-    if (data.type === 'DRAW_REQUEST' && isHost) {
-        drawCardForHostPlayer(data.name, 1);
-    }
-
-    if (data.type === 'RECEIVE_CARD') {
-        if (!data.target || data.target === currentPlayerName) {
-            localHand.push(data.card);
-            renderLocalHand();
-        }
-    }
-
-    if (data.type === 'PLAY_CARD' && isHost) {
-        const p = players.find(x => x.name === data.name);
-        if (!p || p.hp <= 0) return;
-
-        const currentTurnPlayer = players[turnIndex];
-        if (data.cardId !== 'act_icbm' && currentTurnPlayer.name !== p.name) return;
-
-        p.handSize--;
-        addSystemLog(`${data.name} played ${data.cardName}`);
-        document.getElementById('top-discard-card').innerHTML = `<h4>${data.cardName}</h4>`;
-        processCardEffect(p, data.cardId, data.target);
-        syncState();
-        if (data.cardId !== 'act_icbm' && currentTurnPlayer.name === p.name) advanceTurn();
-    }
-
-    if (data.type === 'DISCARD_CARD' && isHost) {
-        const p = players.find(x => x.name === data.name);
-        if (p && p.hp > 0) {
-            p.handSize--;
-            syncState();
-            advanceTurn();
-        }
-    }
-    if (data.type === 'END_TURN' && isHost) advanceTurn();
-
-    if (data.type === 'TRIGGER_SHAKE') triggerShake(data.targetName);
-    if (data.type === 'SYSTEM_LOG') addSystemLog(data.msg);
-    if (data.type === 'CHAT') {
-        const cleanName = sanitizeHTML(data.name);
-        const cleanMsg = sanitizeHTML(data.message);
-        chatHistory.innerHTML += `<p><span class="chat-time">[${data.time}]</span> <strong>${cleanName}:</strong> ${cleanMsg}</p>`;
-        chatHistory.scrollTop = chatHistory.scrollHeight;
-        if (isHost && senderConn) clientConnections.forEach(c => { if (c !== senderConn) c.send(data); });
-    }
+function getPlayer(id){return game?.players.find(p=>p.id===id);}
+function current(){return game?.players[game.turn];}
+function draw(p,n=1){for(let i=0;i<n;i++){if(!game.deck.length&&game.discard.length){game.deck=shuffled(game.discard.splice(0));}if(!game.deck.length)break;p.hand.push({uid:++serial,id:game.deck.pop()});}}
+function trash(card){game.discard.push(card.id);game.top=card.id;}
+function checkEnd(){if(game.over)return true;const alive=game.players.filter(p=>p.hp>0);if(alive.length<=1){game.over=true;game.winner=alive[0]?.name||null;game.reason=alive.length?alive[0].name+' wins!':'Draw — no survivors.';clearTimeout(botTimer);log(game.reason);return true;}return false;}
+function beginTurn(){
+    if(checkEnd()){publishState();return;}
+    const p=current();game.token++;
+    if(p.hp<=0){advance(false);return;}
+    draw(p);publishState();scheduleBot();
 }
-
-function startMyTurn() {
-    isMyTurn = true;
-    addSystemLog("Your turn!");
-    const me = players.find(p => p.name === currentPlayerName);
-    if (!me || me.hp <= 0) return;
-    if (me.isSkipped) { broadcast({ type: 'END_TURN' }); return; }
-    broadcast({ type: 'DRAW_REQUEST', name: currentPlayerName });
-}
-
-function advanceTurn() {
-    if (!isHost) return;
-    const prevPlayer = players[turnIndex];
-
-    if (prevPlayer) {
-        if (prevPlayer.delayedChemicals && prevPlayer.delayedChemicals.length > 0) {
-            prevPlayer.delayedChemicals.forEach(chem => {
-                addSystemLog(`🧪 ${chem.name} triggered on ${prevPlayer.name} for 3 DMG!`);
-                dealDamage(prevPlayer, 3, null);
-            });
-            prevPlayer.delayedChemicals = [];
-        }
+function advance(endEffects=true){
+    if(game.over){publishState();return;}
+    const p=current();
+    if(endEffects&&p&&p.hp>0){
+        const hits=p.chem.splice(0);for(const h of hits){damage(p,3,getPlayer(h.source),true);game.discard.push(h.id);}
+        if(p.hp>0&&p.johnny>0){damage(p,1,null,true);p.johnny--;}
+        if(p.hp>0&&p.potato>0&&!--p.potato){p.hp=Math.min(10,p.hp+5);p.board=p.board.filter(x=>x!=='item_potato');game.discard.push('item_potato');log(p.name+' ate a Potato and healed.');}
+        p.mult=false;
+        const delayed=p.delayed.splice(0);for(const hit of delayed)applyDamage(p,hit.amount,hit.pierce);
     }
-
-    let attempts = 0;
-    do {
-        turnIndex++;
-        if (turnIndex >= players.length) turnIndex = 0;
-        attempts++;
-    } while (players[turnIndex].hp <= 0 && attempts < players.length);
-
-    syncState();
+    if(checkEnd()){publishState();return;}
+    do{game.turn=(game.turn+1)%game.players.length;}while(current().hp<=0);
+    beginTurn();
 }
-
-btnPlay.addEventListener('click', () => {
-    if (selectedCardIndex === null) return;
-    const card = localHand[selectedCardIndex];
-    const me = players.find(p => p.name === currentPlayerName);
-    if (!me || me.hp <= 0) return;
-
-    if (card.id !== 'act_icbm' && !isMyTurn) return alert("Not your turn!");
-
-    let targetName = null;
-    if (['act_hcl', 'act_naoh', 'act_icbm', 'act_67'].includes(card.id)) {
-        targetName = prompt("Enter exact target name:");
-        if (!targetName) return; 
+function damage(p,n,source,immediate=false){if(!p||p.hp<=0)return;let amount=n;if(p.mult||p.board.includes('curse_berserk'))amount*=2;if(source?.board.includes('curse_berserk'))amount*=2;const pierce=!!source?.board.includes('rx_breach');if(!immediate&&source?.board.includes('curse_sloth')){p.delayed.push({amount,pierce});log('Sloth delays damage to '+p.name+'.');return;}applyDamage(p,amount,pierce);}
+function applyDamage(p,amount,pierce){if(p.hp<=0)return;if(p.armor>0&&amount<=2&&!pierce){p.armor--;log(p.name+' blocked the hit.');if(!p.armor){p.board=p.board.filter(x=>x!=='item_armor');game.discard.push('item_armor');}return;}p.hp=Math.max(0,p.hp-amount);log(p.name+' takes '+amount+' damage.');multicast({type:'SHAKE',id:p.id});shake(p.id);if(!p.hp)log(p.name+' was eliminated.');}
+function requiresTarget(p,id){return ['act_67','act_hcl','act_naoh','act_johnny','act_mult','act_icbm'].includes(id)||(id==='item_bullet'&&(p.board||[]).includes('item_gun'));}
+function play(p,card,target){
+    const id=card.id;let extra=false;let keep=false;game.top=id;
+    log(p.name+' played '+cardById[id].name+'.');
+    switch(id){
+        case 'item_gun':case 'rx_breach':case 'curse_berserk':case 'curse_sloth':if(!p.board.includes(id)){p.board.push(id);keep=true;}break;
+        case 'item_armor':if(!p.board.includes(id)){p.board.push(id);keep=true;}p.armor=2;break;
+        case 'item_potato':if(!p.board.includes(id)){p.board.push(id);keep=true;}p.potato=3;break;
+        case 'item_bullet':if(p.board.includes('item_gun'))damage(target,4,p);else extra=true;break;
+        case 'act_line':for(const t of game.players)damage(t,1,p);break;
+        case 'act_67':target.hp=6;p.hp=7;break;
+        case 'act_hcl':case 'act_naoh':target.chem.push({id,source:p.id});keep=true;break;
+        case 'act_johnny':target.johnny=4;break;
+        case 'act_mult':target.mult=true;break;
+        case 'act_icbm':damage(target,5,p);for(const c of p.hand.splice(0))game.discard.push(c.id);break;
+        case 'act_domain':p.hp=Math.min(10,p.hp+3);break;
     }
-
-    localHand.splice(selectedCardIndex, 1);
-    selectedCardIndex = null;
-    renderLocalHand();
-    broadcast({ type: 'PLAY_CARD', name: currentPlayerName, cardId: card.id, cardName: card.name, cardType: card.type, target: targetName });
-});
-
-btnDiscard.addEventListener('click', () => {
-    if (selectedCardIndex === null || !isMyTurn) return;
-    localHand.splice(selectedCardIndex, 1);
-    selectedCardIndex = null;
-    renderLocalHand();
-    broadcast({ type: 'DISCARD_CARD', name: currentPlayerName });
-});
-
-function renderLocalHand() {
-    handCardsList.innerHTML = "";
-    localHand.forEach((card, index) => {
-        const li = document.createElement('li');
-        li.className = "card anim-draw";
-        li.style.animationDelay = `${index * 0.05}s`;
-        li.innerHTML = `<span class="card-type">${card.type}</span><h4>${card.name}</h4><p>${card.text}</p>`;
-        li.addEventListener('click', () => {
-            document.querySelectorAll('#hand-cards-list .card').forEach(c => c.classList.remove('selected'));
-            li.classList.add('selected');
-            selectedCardIndex = index;
-        });
-        handCardsList.appendChild(li);
-    });
+    if(!keep)game.discard.push(id);return extra;
 }
-
-function updateOpponentsGrid() {
-    opponentsGrid.innerHTML = "";
-    const turnP = players[turnIndex];
-
-    players.forEach(p => {
-        if (p.name === currentPlayerName) return; 
-        const cardsHTML = p.activeCards.map(c => `<span class="mini-card">${cardDatabase.find(db => db.id === c).name}</span>`).join('');
-        const chemHTML = p.delayedChemicals.map(ch => `<span class="mini-card" style="color:#d60047; font-weight:bold;">${ch.name} (3)</span>`).join('');
-        const isTheirTurn = turnP && turnP.name === p.name;
-        
-        const article = document.createElement('article');
-        article.className = `opponent-zone ${isTheirTurn ? 'active-turn' : ''}`;
-        const hpDisplay = p.hp <= 0 ? 'ELIMINATED' : `${p.hp} HP`;
-        article.innerHTML = `<h3>${p.name}</h3><p class="health-badge">${hpDisplay}</p><p>Cards: ${p.handSize}</p><div>${cardsHTML} ${chemHTML}</div>`;
-        opponentsGrid.appendChild(article);
-    });
-
-    const localZone = document.getElementById('local-player-zone');
-    if (localZone && turnP && turnP.name === currentPlayerName) localZone.classList.add('active-turn');
-    else if (localZone) localZone.classList.remove('active-turn');
+function reject(id,message){if(id===myId){pending=false;addLog(message);renderState();}else send(connections.get(id),{type:'ERROR',message});}
+function handleAction(id,msg){
+    if(!msg||typeof msg!=='object')return;
+    if(msg.type==='CHAT'){const who=roster.find(p=>p.id===id);if(!who||typeof msg.message!=='string')return;const message=msg.message.trim().slice(0,100);if(!message)return;const chat={type:'CHAT',name:who.name,message};multicast(chat);addChat(chat);return;}
+    if(!['PLAY','DISCARD','PASS'].includes(msg.type))return;
+    const p=getPlayer(id);if(!p||!p.connected||p.hp<=0||game.over)return reject(id,'You cannot act now.');
+    if(msg.token!==game.token)return reject(id,'Turn changed; select again.');
+    const card=p.hand.find(c=>c.uid===msg.uid);
+    const onTurn=current().id===id;
+    if(!onTurn&&!(msg.type==='PLAY'&&card?.id==='act_icbm'))return reject(id,'Not your turn.');
+    if(msg.type==='PASS'){advance();return;}
+    if(!card)return reject(id,'That card is no longer in your hand.');
+    const target=getPlayer(msg.target);
+    if(msg.type==='PLAY'&&requiresTarget(p,card.id)&&(!target||target.hp<=0||target.id===p.id))return reject(id,'Choose a living opponent.');
+    p.hand=p.hand.filter(c=>c.uid!==card.uid);
+    let extra=false;
+    if(msg.type==='PLAY')extra=play(p,card,target);else{trash(card);log(p.name+' discarded '+cardById[card.id].name+'.');}
+    if(checkEnd()){publishState();return;}
+    if(current().hp<=0){advance(false);return;}
+    if(onTurn){if(extra){game.token++;draw(p);publishState();scheduleBot();}else advance();}
+    else publishState();
 }
-
-function updateLocalStats() {
-    const me = players.find(p => p.name === currentPlayerName);
-    if (!me) return;
-    document.getElementById('my-hp').innerText = me.hp <= 0 ? 'ELIMINATED' : me.hp;
-    
-    let boardHTML = me.activeCards.map(c => `<span class="mini-card">${cardDatabase.find(x => x.id === c).name}</span>`).join(' ');
-    let chemHTML = me.delayedChemicals.map(ch => `<span class="mini-card" style="color:#d60047; font-weight:bold;">${ch.name} (3)</span>`).join(' ');
-    
-    document.getElementById('my-active-board').innerHTML = (boardHTML || chemHTML) ? (boardHTML + ' ' + chemHTML) : `<p><em>Empty board</em></p>`;
+function scheduleBot(){clearTimeout(botTimer);if(game.over||!current()?.bot)return;const token=game.token;botTimer=setTimeout(()=>{if(!game||game.over||game.token!==token||!current().bot)return;const p=current();const card=p.hand[Math.floor(Math.random()*p.hand.length)];const targets=game.players.filter(t=>t.id!==p.id&&t.hp>0);const target=targets[Math.floor(Math.random()*targets.length)];handleAction(p.id,card?{type:'PLAY',uid:card.uid,target:target?.id,token}:{type:'PASS',token});},850);}
+function publishState(){
+    if(!game)return;
+    const publicPlayers=game.players.map(({hand,...p})=>({...p,handSize:hand.length}));
+    const base={type:'STATE',players:publicPlayers,turn:game.turn,token:game.token,deckCount:game.deck.length,top:game.top,over:game.over,reason:game.reason};
+    for(const p of game.players){if(p.bot)continue;const state={...base,hand:p.hand.map(c=>({...c}))};if(p.id===myId)applyState(state);else send(connections.get(p.id),state);}
 }
-
-function triggerShake(tName) {
-    let el = (tName === currentPlayerName) ? document.getElementById('local-player-zone') : document.getElementById(`zone-${tName.replace(/\s+/g, '-')}`);
-    if (el) {
-        el.style.transform = "translateX(5px)";
-        setTimeout(() => el.style.transform = "translateX(-5px)", 100);
-        setTimeout(() => el.style.transform = "translateX(5px)", 200);
-        setTimeout(() => el.style.transform = "translateX(0)", 300);
-    }
+function applyState(state){snapshot=state;pending=false;if(!state.hand.some(c=>c.uid===selected))selected=null;lobbyScreen.style.display='none';gameScreen.style.display='flex';renderState();}
+function sendAction(msg){if(failed)return;if(isHost)handleAction(myId,msg);else send(hostConnection,msg);}
+function action(type){if(!snapshot||pending||failed)return;const card=snapshot.hand.find(c=>c.uid===selected);if(type!=='PASS'&&!card)return;pending=true;const msg={type,uid:card?.uid,target:targetSelect.value,token:snapshot.token};renderState();sendAction(msg);}
+btnPlay.onclick=()=>action('PLAY');btnDiscard.onclick=()=>action('DISCARD');btnPass.onclick=()=>action('PASS');
+function elem(tag,text,cls){const e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(cls)e.className=cls;return e;}
+function board(p){const div=elem('div');for(const id of p.board){div.append(elem('span',cardById[id].name,'mini-card'));}for(const h of p.chem){div.append(elem('span',cardById[h.id].name+' (3)','mini-card'));}if(p.johnny)div.append(elem('span','Johnny ('+p.johnny+')','mini-card'));if(p.mult)div.append(elem('span','2x MULT','mini-card'));return div;}
+function renderState(){
+    if(!snapshot)return;const s=snapshot;const me=s.players.find(p=>p.id===myId);if(!me)return;const turn=s.players[s.turn];const mine=turn?.id===myId;
+    $('turn-status').textContent=failed?'Connection lost.':s.over?s.reason:me.hp<=0?'Eliminated · '+turn.name+'’s turn':mine?'YOUR TURN':turn.name+'’s turn';
+    $('deck-count').textContent=s.deckCount;$('active-event-display').textContent='Not enabled in this build';$('top-discard-card').replaceChildren(elem('h4',s.top?cardById[s.top].name:'Discard Pile'));
+    $('my-hp').textContent=me.hp||'ELIMINATED';$('my-active-board').replaceChildren(board(me));$('local-player-zone').classList.toggle('active-turn',mine&&!s.over);
+    opponentsGrid.replaceChildren();for(const p of s.players){if(p.id===myId)continue;const article=elem('article',undefined,'opponent-zone'+(turn?.id===p.id&&!s.over?' active-turn':''));article.dataset.playerId=p.id;article.append(elem('h3',p.name),elem('p',p.hp?p.hp+' HP':'ELIMINATED','health-badge'),elem('p','Cards: '+p.handSize+(p.connected?'':' · disconnected')),board(p));opponentsGrid.append(article);}
+    const previous=targetSelect.value;targetSelect.replaceChildren();for(const p of s.players.filter(p=>p.id!==myId&&p.hp>0)){const opt=elem('option',p.name);opt.value=p.id;targetSelect.append(opt);}if([...targetSelect.options].some(o=>o.value===previous))targetSelect.value=previous;
+    const chosen=s.hand.find(c=>c.uid===selected);const blocked=failed||pending||s.over||me.hp<=0;
+    btnPlay.disabled=blocked||!chosen||(!mine&&chosen.id!=='act_icbm');btnDiscard.disabled=blocked||!mine||!chosen;btnPass.disabled=blocked||!mine;
+    handCardsList.replaceChildren();for(const c of s.hand){const d=cardById[c.id];const li=elem('li',undefined,'card'+(selected===c.uid?' selected':''));li.append(elem('span',d.type,'card-type'),elem('h4',d.name),elem('p',d.text));li.onclick=()=>{selected=c.uid;renderState();};handCardsList.append(li);}
 }
-
-function addSystemLog(text) {
-    const time = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-    logMessages.innerHTML += `<li><em>[${time}] System: ${text}</em></li>`;
-    logMessages.scrollTop = logMessages.scrollHeight;
-}
-
-chatForm.addEventListener('submit', (e) => {
-    e.preventDefault();
-    if (!chatInput.value.trim()) return;
-    const time = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-    broadcast({ type: 'CHAT', name: currentPlayerName, message: chatInput.value.trim(), time: time });
-    chatInput.value = "";
-});
+function addLog(message){const li=elem('li');li.append(elem('em','['+new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})+'] System: '+message));logMessages.append(li);while(logMessages.children.length>200)logMessages.firstChild.remove();logMessages.scrollTop=logMessages.scrollHeight;}
+function log(message){addLog(message);multicast({type:'LOG',message});}
+function addChat(msg){const p=elem('p');p.append(elem('strong',msg.name+': '),document.createTextNode(msg.message));chatHistory.append(p);while(chatHistory.children.length>100)chatHistory.firstChild.remove();chatHistory.scrollTop=chatHistory.scrollHeight;}
+chatForm.onsubmit=e=>{e.preventDefault();if(!chatInput.value.trim())return;sendAction({type:'CHAT',message:chatInput.value.trim()});chatInput.value='';};
+function shake(id){const el=id===myId?$('local-player-zone'):[...opponentsGrid.children].find(e=>e.dataset.playerId===id);if(el?.animate)el.animate([{transform:'translateX(0)'},{transform:'translateX(5px)'},{transform:'translateX(-5px)'},{transform:'translateX(0)'}],{duration:280});}

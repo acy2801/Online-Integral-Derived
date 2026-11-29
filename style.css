@@ -434,3 +434,24 @@ body {
 ::-webkit-scrollbar { width: 5px; }
 ::-webkit-scrollbar-track { background: #111; }
 ::-webkit-scrollbar-thumb { background: #444; border-radius: 3px; }
+
+/* Multiplayer status and mobile-friendly controls */
+button:disabled { opacity:.45; cursor:not-allowed; }
+#target-select { background:#171b25; color:white; border:1px solid #777; border-radius:5px; padding:6px; max-width:200px; }
+#table-area,#sidebar,.panel { min-height:0; min-width:0; }
+#opponents-grid { gap:8px; overflow-x:auto; justify-content:flex-start; }
+.opponent-zone { flex-shrink:0; }
+#hand-cards-list { max-width:100%; }
+@media (max-width:760px), (max-height:650px) {
+ body {height:auto; overflow:auto; min-height:100dvh;}
+ .screen {height:auto; min-height:100dvh;}
+ #game-screen {flex-direction:column;}
+ #table-area {min-height:520px;}
+ #center-table {position:static; transform:none; align-self:center; gap:10px; padding:10px; max-width:100%; margin:12px 0;}
+ #opponents-grid {height:auto; min-height:100px; padding:6px;}
+ #sidebar {max-width:none; min-height:300px;}
+ #log-messages,#chat-history {max-height:180px; min-height:70px;}
+ .lobby-box {padding:20px;}
+ .action-bar {gap:5px;}
+ .action-btn {padding:8px 12px;}
+}
