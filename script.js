@@ -34,7 +34,7 @@ const btnDiscard = document.getElementById('btn-discard');
 
 const cardDatabase = [
     { id: 'item_gun', name: 'Gun', type: 'Item', text: 'Place. Once per turn, shoot a Bullet for 4 DMG.' },
-    { id: 'item_bullet', name: 'Bullet', type: 'Item', text: 'Take another turn. Can be shot with a Gun for 4 DMG.' },
+    { id: 'item_bullet', name: 'Bullet', type: 'Item', text: 'Take another turn (draw & play). Can shoot with Gun for 4 DMG.' },
     { id: 'item_potato', name: 'Potato', type: 'Item', text: 'Place. After 3 turns, heal 5 HP.' },
     { id: 'item_benzene', name: 'Benzene', type: 'Reaction', text: 'Discard when taking damage to heal 1 HP.' },
     { id: 'item_armor', name: 'Armor Class', type: 'Item', text: 'Place. Negates damage of 2 or less. (2 uses)' },
@@ -45,6 +45,7 @@ const cardDatabase = [
     { id: 'act_hcl', name: 'HCl', type: 'Action', text: 'Place in front of target. Deal 3 DMG at end of their turn.' },
     { id: 'act_naoh', name: 'NaOH', type: 'Action', text: 'Place in front of target. Deal 3 DMG at end of their turn.' },
     { id: 'act_jeremiah', name: 'Jeremiah', type: 'Action', text: 'Revive dead player, draw 2. Takes turn after owner, cannot win/lose.' },
+    { id: 'act_dumpster', name: 'Dumpster Dive', type: 'Action', text: 'Choose a card from the top 10 of the discard pile into your hand.' },
     { id: 'act_johnny', name: 'Johnny', type: 'Action', text: 'Target takes 1 damage per turn for 4 turns.' },
     { id: 'act_mult', name: '2x MULT', type: 'Action', text: 'Target takes double damage for 1 turn.' },
     { id: 'act_icbm', name: 'ICBM', type: 'Action', text: 'Play ANYTIME. Deal 5 damage to target. Discard whole hand.' },
@@ -92,7 +93,7 @@ let turnIndex = 0;
 let isMyTurn = false;
 let selectedCardIndex = null;
 let activeEvent = null;
-let botTurnInProgress = false; // Prevents overlapping bot turns
+let botTurnInProgress = false;
 
 function sanitizeHTML(str) {
     return str.replace(/[&<>'"]/g, 
@@ -207,7 +208,7 @@ function createPlayer(name) {
     return { 
         name: name, hp: 10, handSize: 0, activeCards: [], isSkipped: false, 
         cardsPlayedThisTurn: 0, delayedAttacks: [], delayedChemicals: [], 
-        isRevivedJeremiah: false, 
+        isRevivedJeremiah: false, extraTurnPending: false,
         status: { armor: 0, doubleDmg: false, johnny: 0, potato: 0 }
     };
 }
@@ -254,9 +255,10 @@ function initializeGameHost() {
     addCards('act_hcl', 3);
     addCards('act_naoh', 3);
     addCards('act_jeremiah', 2);
+    addCards('act_dumpster', 3);
 
     cardDatabase.forEach(c => { 
-        if (!['item_gun','item_bullet','item_benzene','act_hcl','act_naoh','act_jeremiah'].includes(c.id)) addCards(c.id, 1); 
+        if (!['item_gun','item_bullet','item_benzene','act_hcl','act_naoh','act_jeremiah','act_dumpster'].includes(c.id)) addCards(c.id, 1); 
     });
     
     mainDeck = mainDeck.sort(() => Math.random() - 0.5); 
@@ -269,6 +271,7 @@ function initializeGameHost() {
         p.activeCards = [];
         p.delayedChemicals = [];
         p.isRevivedJeremiah = false;
+        p.extraTurnPending = false;
         if (isSinglePlayer && p.name !== currentPlayerName) {
             botHands[p.name] = [mainDeck.pop(), mainDeck.pop()];
             p.handSize = 2;
@@ -365,7 +368,7 @@ function dealDamage(target, amount, source) {
 function processCardEffect(p, cardId, targetName) {
     const target = targetName ? players.find(x => x.name === targetName) : (players.find(x => x.name !== p.name && x.hp > 0) || p);
     const cardData = cardDatabase.find(c => c.id === cardId);
-    if (cardData) discardPile.push(cardData);
+    if (cardData && cardId !== 'act_dumpster') discardPile.push(cardData);
 
     if (['Item', 'Curse', 'Trap'].includes(cardData?.type) && cardId !== 'rx_breach') p.activeCards.push(cardId);
     if (cardId === 'rx_breach') p.activeCards.push(cardId);
@@ -382,8 +385,9 @@ function processCardEffect(p, cardId, targetName) {
                     dealDamage(target, 4, p);
                 }
             } else {
-                addSystemLog(`${p.name} loaded a Bullet. Extra turn!`);
-                p.isSkipped = false;
+                addSystemLog(`${p.name} played a Bullet! Extra turn granted (draw & play)!`);
+                p.extraTurnPending = true;
+                drawCardForHostPlayer(p.name, 1);
             }
             break;
         case 'act_hcl': 
@@ -396,6 +400,29 @@ function processCardEffect(p, cardId, targetName) {
             if(target) {
                 target.delayedChemicals.push({ name: 'NaOH', dmg: 3, source: p.name });
                 addSystemLog(`${p.name} placed NaOH in front of ${target.name}. Triggers at end of their turn!`);
+            }
+            break;
+        case 'act_dumpster':
+            if (discardPile.length > 0) {
+                // Take from top 10 of discard pile
+                let top10 = discardPile.slice(-10);
+                let chosenCard = top10[Math.floor(Math.random() * top10.length)];
+                // Remove from discard pile
+                let idx = discardPile.indexOf(chosenCard);
+                if (idx > -1) discardPile.splice(idx, 1);
+                
+                addSystemLog(`♻️ ${p.name} dumpster dived and retrieved ${chosenCard.name} from the discard pile!`);
+                
+                if (p.name === currentPlayerName) {
+                    localHand.push(chosenCard);
+                    renderLocalHand();
+                } else if (isSinglePlayer && botHands[p.name]) {
+                    botHands[p.name].push(chosenCard);
+                } else {
+                    broadcast({ type: 'RECEIVE_CARD', card: chosenCard, target: p.name });
+                }
+            } else {
+                addSystemLog(`${p.name} dumpster dived, but the discard pile was empty!`);
             }
             break;
         case 'act_jeremiah':
@@ -425,7 +452,6 @@ function processCardEffect(p, cardId, targetName) {
     }
 }
 
-// SECURE BOT TURN GUARD (Prevents overlapping recursion)
 function runBotTurn(bot) {
     if (botTurnInProgress) return;
     if (bot.hp <= 0 && !bot.isRevivedJeremiah) {
@@ -528,7 +554,20 @@ function handleIncomingData(data, senderConn) {
         document.getElementById('top-discard-card').innerHTML = `<h4>${data.cardName}</h4>`;
         processCardEffect(p, data.cardId, data.target);
         syncState();
-        if (data.cardId !== 'act_icbm' && currentTurnPlayer.name === p.name) advanceTurn();
+
+        if (data.cardId !== 'act_icbm' && currentTurnPlayer.name === p.name) {
+            if (p.extraTurnPending) {
+                p.extraTurnPending = false;
+                addSystemLog(`${p.name} takes their extra turn!`);
+                if (p.name === currentPlayerName) {
+                    startMyTurn();
+                } else if (isHost && p.name.startsWith("Bot")) {
+                    runBotTurn(p);
+                }
+            } else {
+                advanceTurn();
+            }
+        }
     }
 
     if (data.type === 'DISCARD_CARD' && isHost) {
@@ -594,8 +633,9 @@ btnPlay.addEventListener('click', () => {
     if (card.id !== 'act_icbm' && !isMyTurn) return alert("Not your turn!");
 
     let targetName = null;
-    if (['act_hcl', 'act_naoh', 'act_icbm', 'act_67', 'act_jeremiah'].includes(card.id)) {
-        targetName = prompt("Enter exact target name:");
+    // Reincorporated target prompts for cards that target opponents/players
+    if (['act_hcl', 'act_naoh', 'act_icbm', 'act_67', 'act_jeremiah', 'act_boat', 'act_johnny', 'act_mult'].includes(card.id)) {
+        targetName = prompt("Enter exact target player name:");
         if (!targetName) return; 
     }
 
