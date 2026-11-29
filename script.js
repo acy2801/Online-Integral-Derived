@@ -1,6 +1,3 @@
-// ==========================================
-// DOM ELEMENTS & VIEWS
-// ==========================================
 const lobbyScreen = document.getElementById('lobby-screen');
 const gameScreen = document.getElementById('game-screen');
 
@@ -35,18 +32,6 @@ const handCardsList = document.getElementById('hand-cards-list');
 const btnPlay = document.getElementById('btn-play');
 const btnDiscard = document.getElementById('btn-discard');
 
-const modalContainer = document.createElement('div');
-modalContainer.id = "game-modal";
-modalContainer.style.cssText = "display:none; position:fixed; top:50%; left:50%; transform:translate(-50%, -50%); background:rgba(20, 25, 35, 0.95); padding:25px; border:2px solid var(--neon-blue); border-radius:15px; z-index:1000; text-align:center; box-shadow:0 0 30px var(--neon-blue); color:white; width: 300px;";
-document.body.appendChild(modalContainer);
-
-const interruptBanner = document.createElement('div');
-interruptBanner.style.cssText = "display:none; position:fixed; top:10%; left:50%; transform:translateX(-50%); background:var(--neon-pink); padding:15px 30px; border-radius:10px; z-index:2000; color:white; font-family:'Orbitron', sans-serif; box-shadow:0 0 20px var(--neon-pink); transition: 0.3s;";
-document.body.appendChild(interruptBanner);
-
-// ==========================================
-// CARD DATABASE (No 'differentiate' references)
-// ==========================================
 const cardDatabase = [
     { id: 'item_gun', name: 'Gun', type: 'Item', text: 'Place. Once per turn, shoot a Bullet for 4 DMG.' },
     { id: 'item_bullet', name: 'Bullet', type: 'Item', text: 'Take another turn. Can be shot with a Gun for 4 DMG.' },
@@ -105,26 +90,31 @@ let turnIndex = 0;
 let isMyTurn = false;
 let selectedCardIndex = null;
 let activeEvent = null;
-let electionVotes = {};
 
-// NAVIGATION
+// Sanitize inputs to prevent script injections
+function sanitizeHTML(str) {
+    return str.replace(/[&<>'"]/g, 
+        tag => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' }[tag] || tag)
+    );
+}
+
 btnGotoHost.addEventListener('click', () => {
     if (!playerNameInput.value.trim()) return alert("Enter player name.");
-    currentPlayerName = playerNameInput.value.trim();
+    currentPlayerName = sanitizeHTML(playerNameInput.value.trim());
     viewInit.style.display = 'none';
     viewHost.style.display = 'block';
 });
 
 btnGotoJoin.addEventListener('click', () => {
     if (!playerNameInput.value.trim()) return alert("Enter player name.");
-    currentPlayerName = playerNameInput.value.trim();
+    currentPlayerName = sanitizeHTML(playerNameInput.value.trim());
     viewInit.style.display = 'none';
     viewJoin.style.display = 'block';
 });
 
 btnPlayBots.addEventListener('click', () => {
     if (!playerNameInput.value.trim()) return alert("Enter player name.");
-    currentPlayerName = playerNameInput.value.trim();
+    currentPlayerName = sanitizeHTML(playerNameInput.value.trim());
     isSinglePlayer = true;
     isHost = true;
     
@@ -147,7 +137,7 @@ btnsBack.forEach(btn => btn.addEventListener('click', () => {
 }));
 
 btnCreateRoom.addEventListener('click', () => {
-    const room = hostRoomCodeInput.value.trim().toUpperCase();
+    const room = sanitizeHTML(hostRoomCodeInput.value.trim().toUpperCase());
     if (!room) return alert("Enter room code.");
     currentRoomCode = `IDGAME-${room}`;
     btnCreateRoom.innerText = "Creating...";
@@ -176,7 +166,7 @@ btnCreateRoom.addEventListener('click', () => {
 });
 
 btnJoinRoom.addEventListener('click', () => {
-    const room = joinRoomCodeInput.value.trim().toUpperCase();
+    const room = sanitizeHTML(joinRoomCodeInput.value.trim().toUpperCase());
     if (!room) return alert("Enter room code.");
     currentRoomCode = `IDGAME-${room}`;
     btnJoinRoom.innerText = "Connecting...";
@@ -237,7 +227,6 @@ function broadcast(data) {
     }
 }
 
-// DECK SETUP (Includes Guns & 5 Bullets, 2 Starting Cards)
 function initializeGameHost() {
     const addCards = (id, count) => { for(let i=0; i<count; i++) mainDeck.push(cardDatabase.find(c => c.id === id)); };
     
@@ -254,7 +243,6 @@ function initializeGameHost() {
     mainDeck = mainDeck.sort(() => Math.random() - 0.5); 
     eventDeck = eventDatabase.sort(() => Math.random() - 0.5);
 
-    // Initial 2 cards for everyone
     players.forEach(p => {
         if (isSinglePlayer && p.name !== currentPlayerName) {
             botHands[p.name] = [mainDeck.pop(), mainDeck.pop()];
@@ -272,6 +260,7 @@ function drawCardForHostPlayer(pName, amount = 1) {
         if (mainDeck.length > 0) {
             const card = mainDeck.pop();
             const p = players.find(x => x.name === pName);
+            if (!p) continue;
             p.handSize++;
             if (pName === currentPlayerName) { 
                 localHand.push(card); 
@@ -297,8 +286,22 @@ function syncState() {
     });
 }
 
+function checkEliminations() {
+    players.forEach(p => {
+        if (p.hp <= 0 && p.hp !== 'ELIMINATED') {
+            p.hp = 0;
+            addSystemLog(`☠️ ${p.name} has been eliminated from the mission!`);
+        }
+    });
+    // Check win condition
+    const activePlayers = players.filter(p => p.hp > 0);
+    if (activePlayers.length === 1) {
+        addSystemLog(`🏆 MISSION ACCOMPLISHED! ${activePlayers[0].name} wins the game!`);
+    }
+}
+
 function dealDamage(target, amount, source) {
-    if (!target) return;
+    if (!target || target.hp <= 0) return;
     let finalDmg = amount;
     const isBreach = source && source.activeCards.includes('rx_breach');
     
@@ -320,10 +323,11 @@ function dealDamage(target, amount, source) {
 
     target.hp = Math.max(0, target.hp - finalDmg);
     broadcast({ type: 'TRIGGER_SHAKE', targetName: target.name });
+    checkEliminations();
 }
 
 function processCardEffect(p, cardId, targetName) {
-    const target = targetName ? players.find(x => x.name === targetName) : (players.find(x => x.name !== p.name) || p);
+    const target = targetName ? players.find(x => x.name === targetName) : (players.find(x => x.name !== p.name && x.hp > 0) || p);
 
     if (['Item', 'Curse', 'Trap'].includes(cardDatabase.find(c => c.id === cardId)?.type) && cardId !== 'rx_breach') p.activeCards.push(cardId);
     if (cardId === 'rx_breach') p.activeCards.push(cardId);
@@ -335,8 +339,10 @@ function processCardEffect(p, cardId, targetName) {
             break;
         case 'item_bullet':
             if (p.activeCards.includes('item_gun')) {
-                addSystemLog(`💥 ${p.name} fired a Bullet from their Gun at ${target.name}!`);
-                dealDamage(target, 4, p);
+                if (target) {
+                    addSystemLog(`💥 ${p.name} fired a Bullet from their Gun at ${target.name}!`);
+                    dealDamage(target, 4, p);
+                }
             } else {
                 addSystemLog(`${p.name} loaded a Bullet. Extra turn!`);
                 p.isSkipped = false;
@@ -371,8 +377,11 @@ function processCardEffect(p, cardId, targetName) {
     }
 }
 
-// BOT AI LOGIC
 function runBotTurn(bot) {
+    if (bot.hp <= 0) {
+        advanceTurn();
+        return;
+    }
     addSystemLog(`${bot.name} (AI) is taking their turn...`);
     setTimeout(() => {
         if (!isHost) return;
@@ -384,7 +393,10 @@ function runBotTurn(bot) {
             let card = hand.splice(cardIdx, 1)[0];
             bot.handSize--;
 
-            let randomTarget = players[Math.floor(Math.random() * players.length)];
+            // Prevent bot targeting itself
+            let validTargets = players.filter(x => x.name !== bot.name && x.hp > 0);
+            let randomTarget = validTargets.length > 0 ? validTargets[Math.floor(Math.random() * validTargets.length)] : bot;
+
             addSystemLog(`${bot.name} plays ${card.name}!`);
             document.getElementById('top-discard-card').innerHTML = `<h4>${card.name}</h4>`;
             processCardEffect(bot, card.id, randomTarget.name);
@@ -416,6 +428,11 @@ function handleIncomingData(data, senderConn) {
         updateLocalStats();
         
         const currentTurnPlayer = players[turnIndex];
+        if (currentTurnPlayer && currentTurnPlayer.hp <= 0) {
+            if (isHost) advanceTurn();
+            return;
+        }
+
         if (currentTurnPlayer && currentTurnPlayer.name === currentPlayerName && !isMyTurn) {
             startMyTurn();
         } else if (currentTurnPlayer && currentTurnPlayer.name !== currentPlayerName) {
@@ -437,27 +454,39 @@ function handleIncomingData(data, senderConn) {
         }
     }
 
+    // Host-Side Validation for Card Play
     if (data.type === 'PLAY_CARD' && isHost) {
         const p = players.find(x => x.name === data.name);
+        if (!p || p.hp <= 0) return;
+
+        // Verify turn unless it's ICBM
+        const currentTurnPlayer = players[turnIndex];
+        if (data.cardId !== 'act_icbm' && currentTurnPlayer.name !== p.name) return;
+
         p.handSize--;
         addSystemLog(`${data.name} played ${data.cardName}`);
         document.getElementById('top-discard-card').innerHTML = `<h4>${data.cardName}</h4>`;
         processCardEffect(p, data.cardId, data.target);
         syncState();
-        if (data.cardId !== 'act_icbm') advanceTurn();
+        if (data.cardId !== 'act_icbm' && currentTurnPlayer.name === p.name) advanceTurn();
     }
 
     if (data.type === 'DISCARD_CARD' && isHost) {
-        players.find(p => p.name === data.name).handSize--;
-        syncState();
-        advanceTurn();
+        const p = players.find(x => x.name === data.name);
+        if (p && p.hp > 0) {
+            p.handSize--;
+            syncState();
+            advanceTurn();
+        }
     }
     if (data.type === 'END_TURN' && isHost) advanceTurn();
 
     if (data.type === 'TRIGGER_SHAKE') triggerShake(data.targetName);
     if (data.type === 'SYSTEM_LOG') addSystemLog(data.msg);
     if (data.type === 'CHAT') {
-        chatHistory.innerHTML += `<p><span class="chat-time">[${data.time}]</span> <strong>${data.name}:</strong> ${data.message}</p>`;
+        const cleanName = sanitizeHTML(data.name);
+        const cleanMsg = sanitizeHTML(data.message);
+        chatHistory.innerHTML += `<p><span class="chat-time">[${data.time}]</span> <strong>${cleanName}:</strong> ${cleanMsg}</p>`;
         chatHistory.scrollTop = chatHistory.scrollHeight;
         if (isHost && senderConn) clientConnections.forEach(c => { if (c !== senderConn) c.send(data); });
     }
@@ -467,6 +496,7 @@ function startMyTurn() {
     isMyTurn = true;
     addSystemLog("Your turn!");
     const me = players.find(p => p.name === currentPlayerName);
+    if (!me || me.hp <= 0) return;
     if (me.isSkipped) { broadcast({ type: 'END_TURN' }); return; }
     broadcast({ type: 'DRAW_REQUEST', name: currentPlayerName });
 }
@@ -476,26 +506,32 @@ function advanceTurn() {
     const prevPlayer = players[turnIndex];
 
     if (prevPlayer) {
-        // Resolve HCl / NaOH at end of turn
         if (prevPlayer.delayedChemicals && prevPlayer.delayedChemicals.length > 0) {
             prevPlayer.delayedChemicals.forEach(chem => {
-                addSystemLog(`🧪 ${chem.name} triggered on ${prevPlayer.name} for ${chem.dmg} DMG!`);
-                dealDamage(prevPlayer, chem.dmg, null);
+                addSystemLog(`🧪 ${chem.name} triggered on ${prevPlayer.name} for 3 DMG!`);
+                dealDamage(prevPlayer, 3, null);
             });
             prevPlayer.delayedChemicals = [];
         }
     }
 
-    turnIndex++;
-    if (turnIndex >= players.length) turnIndex = 0;
+    // Find next living player
+    let attempts = 0;
+    do {
+        turnIndex++;
+        if (turnIndex >= players.length) turnIndex = 0;
+        attempts++;
+    } while (players[turnIndex].hp <= 0 && attempts < players.length);
+
     syncState();
 }
 
 btnPlay.addEventListener('click', () => {
     if (selectedCardIndex === null) return;
     const card = localHand[selectedCardIndex];
-    
-    // ICBM can be played at ANY point (even out of turn)
+    const me = players.find(p => p.name === currentPlayerName);
+    if (!me || me.hp <= 0) return;
+
     if (card.id !== 'act_icbm' && !isMyTurn) return alert("Not your turn!");
 
     let targetName = null;
@@ -541,12 +577,13 @@ function updateOpponentsGrid() {
     players.forEach(p => {
         if (p.name === currentPlayerName) return; 
         const cardsHTML = p.activeCards.map(c => `<span class="mini-card">${cardDatabase.find(db => db.id === c).name}</span>`).join('');
-        const chemHTML = p.delayedChemicals.map(ch => `<span class="mini-card" style="color:var(--neon-pink);">${ch.name} (3)</span>`).join('');
+        const chemHTML = p.delayedChemicals.map(ch => `<span class="mini-card" style="color:#d60047; font-weight:bold;">${ch.name} (3)</span>`).join('');
         const isTheirTurn = turnP && turnP.name === p.name;
         
         const article = document.createElement('article');
         article.className = `opponent-zone ${isTheirTurn ? 'active-turn' : ''}`;
-        article.innerHTML = `<h3>${p.name}</h3><p class="health-badge">${p.hp} HP</p><p>Cards: ${p.handSize}</p><div>${cardsHTML} ${chemHTML}</div>`;
+        const hpDisplay = p.hp <= 0 ? 'ELIMINATED' : `${p.hp} HP`;
+        article.innerHTML = `<h3>${p.name}</h3><p class="health-badge">${hpDisplay}</p><p>Cards: ${p.handSize}</p><div>${cardsHTML} ${chemHTML}</div>`;
         opponentsGrid.appendChild(article);
     });
 
@@ -558,10 +595,10 @@ function updateOpponentsGrid() {
 function updateLocalStats() {
     const me = players.find(p => p.name === currentPlayerName);
     if (!me) return;
-    document.getElementById('my-hp').innerText = me.hp;
+    document.getElementById('my-hp').innerText = me.hp <= 0 ? 'ELIMINATED' : me.hp;
     
     let boardHTML = me.activeCards.map(c => `<span class="mini-card">${cardDatabase.find(x => x.id === c).name}</span>`).join(' ');
-    let chemHTML = me.delayedChemicals.map(ch => `<span class="mini-card" style="color:var(--neon-pink);">${ch.name} (3)</span>`).join(' ');
+    let chemHTML = me.delayedChemicals.map(ch => `<span class="mini-card" style="color:#d60047; font-weight:bold;">${ch.name} (3)</span>`).join(' ');
     
     document.getElementById('my-active-board').innerHTML = (boardHTML || chemHTML) ? (boardHTML + ' ' + chemHTML) : `<p><em>Empty board</em></p>`;
 }
