@@ -32,6 +32,17 @@ const handCardsList = document.getElementById('hand-cards-list');
 const btnPlay = document.getElementById('btn-play');
 const btnDiscard = document.getElementById('btn-discard');
 
+// Create Pass Turn button dynamically if not in HTML, or hook it up
+const actionBar = document.querySelector('.action-bar');
+let btnPass = document.getElementById('btn-pass');
+if (!btnPass && actionBar) {
+    btnPass = document.createElement('button');
+    btnPass.id = 'btn-pass';
+    btnPass.className = 'action-btn pass';
+    btnPass.innerText = 'Pass Turn';
+    actionBar.appendChild(btnPass);
+}
+
 const cardDatabase = [
     { id: 'item_gun', name: 'Gun', type: 'Item', text: 'Stays in hand. Discards a Bullet in front of you & deals 4 DMG to a chosen player.' },
     { id: 'item_bullet', name: 'Bullet', type: 'Item', text: 'Take another turn (draw & play). Can shoot with Gun for 4 DMG.' },
@@ -431,7 +442,6 @@ function processCardEffect(p, cardId, targetName, extraParam = null) {
 
     switch(cardId) {
         case 'item_gun':
-            // Gun stays in hand, discards a bullet in front, deals 4 damage to chosen target
             let bulletCard = cardDatabase.find(c => c.id === 'item_bullet');
             if (bulletCard) discardPile.push(bulletCard);
             addSystemLog(`🔫 ${p.name} used a Gun, discarding a Bullet in front of them and firing at ${target ? target.name : 'someone'} for 4 DMG!`);
@@ -453,14 +463,12 @@ function processCardEffect(p, cardId, targetName, extraParam = null) {
             let pIndex = players.findIndex(x => x.name === p.name);
             let alivePlayers = players.filter(x => x.hp > 0 || x.isRevivedJeremiah);
             if (alivePlayers.length === 2) {
-                // 2 player game: deal 4 damage to the other player
                 let other = alivePlayers.find(x => x.name !== p.name);
                 if (other) {
                     addSystemLog(`🎭 Break the Stage! (2-Player) Dealing 4 DMG to ${other.name}!`);
                     dealDamage(other, 4, p);
                 }
             } else {
-                // Multi-player game: deal 2 damage to left and right
                 let leftIdx = (pIndex - 1 + players.length) % players.length;
                 let rightIdx = (pIndex + 1) % players.length;
                 let leftPlayer = players[leftIdx];
@@ -727,6 +735,15 @@ function handleIncomingData(data, senderConn) {
             advanceTurn();
         }
     }
+
+    if (data.type === 'PASS_TURN' && isHost) {
+        const p = players.find(x => x.name === data.name);
+        if (p && players[turnIndex].name === p.name) {
+            addSystemLog(`${p.name} passed their turn.`);
+            advanceTurn();
+        }
+    }
+
     if (data.type === 'END_TURN' && isHost) advanceTurn();
 
     if (data.type === 'TRIGGER_SHAKE') triggerShake(data.targetName);
@@ -806,6 +823,15 @@ btnDiscard.addEventListener('click', () => {
     renderLocalHand();
     broadcast({ type: 'DISCARD_CARD', name: currentPlayerName });
 });
+
+if (btnPass) {
+    btnPass.addEventListener('click', () => {
+        if (!isMyTurn) return alert("Not your turn!");
+        isMyTurn = false;
+        selectedCardIndex = null;
+        broadcast({ type: 'PASS_TURN', name: currentPlayerName });
+    });
+}
 
 function renderLocalHand() {
     handCardsList.innerHTML = "";
