@@ -33,12 +33,13 @@ const btnPlay = document.getElementById('btn-play');
 const btnDiscard = document.getElementById('btn-discard');
 
 const cardDatabase = [
-    { id: 'item_gun', name: 'Gun', type: 'Item', text: 'Place. Once per turn, shoot a Bullet for 4 DMG.' },
+    { id: 'item_gun', name: 'Gun', type: 'Item', text: 'Stays in hand. Discards a Bullet in front of you & deals 4 DMG to a chosen player.' },
     { id: 'item_bullet', name: 'Bullet', type: 'Item', text: 'Take another turn (draw & play). Can shoot with Gun for 4 DMG.' },
     { id: 'item_potato', name: 'Potato', type: 'Item', text: 'Place. After 3 turns, heal 5 HP.' },
     { id: 'item_benzene', name: 'Benzene', type: 'Reaction', text: 'Discard when taking damage to heal 1 HP.' },
     { id: 'item_armor', name: 'Armor Class', type: 'Item', text: 'Place. Negates damage of 2 or less. (2 uses).' },
     { id: 'act_line', name: 'The Line', type: 'Action', text: 'Deal 1 damage to EVERY player.' },
+    { id: 'act_stage', name: 'Break the Stage', type: 'Action', text: 'Deals 2 DMG to left and right players (4 DMG if 2 players).' },
     { id: 'act_67', name: '67', type: 'Action', text: 'Target HP becomes 6. Your HP becomes 7.' },
     { id: 'act_boat', name: 'Boat of Shame', type: 'Action', text: 'Target speaks in Park terms or loses 2 HP.' },
     { id: 'act_compass', name: 'The Lost Compass', type: 'Action', text: 'Shuffle all placed cards.' },
@@ -269,9 +270,10 @@ function initializeGameHost() {
     addCards('act_gofish', 2);
     addCards('act_dis_one', 2);
     addCards('item_mace', 2);
+    addCards('act_stage', 3);
 
     cardDatabase.forEach(c => { 
-        if (!['item_gun','item_bullet','item_benzene','act_hcl','act_naoh','act_jeremiah','act_dumpster','act_domain_exp','act_range_exp','act_martyrdom','act_heist','item_memosprite','act_reality_check','act_gofish','act_dis_one','item_mace'].includes(c.id)) {
+        if (!['item_gun','item_bullet','item_benzene','act_hcl','act_naoh','act_jeremiah','act_dumpster','act_domain_exp','act_range_exp','act_martyrdom','act_heist','item_memosprite','act_reality_check','act_gofish','act_dis_one','item_mace','act_stage'].includes(c.id)) {
             addCards(c.id, 1); 
         }
     });
@@ -343,7 +345,6 @@ function syncState() {
 function checkEliminations(attacker = null) {
     players.forEach(p => {
         if (p.hp <= 0 && p.hp !== 'ELIMINATED' && !p.isRevivedJeremiah) {
-            // Check Hand Passives for Domain Expansion or Range Expansion
             let handToCheck = (p.name === currentPlayerName) ? localHand : (isSinglePlayer && botHands[p.name] ? botHands[p.name] : []);
             
             let hasDE = handToCheck.some(c => c.id === 'act_domain_exp');
@@ -352,7 +353,6 @@ function checkEliminations(attacker = null) {
             if (hasDE) {
                 p.hp = 5;
                 p.isRevivedJeremiah = true;
-                // Remove DE from hand
                 let deIndex = handToCheck.findIndex(c => c.id === 'act_domain_exp');
                 if (deIndex > -1) {
                     if (p.name === currentPlayerName) { localHand.splice(deIndex, 1); renderLocalHand(); }
@@ -376,7 +376,6 @@ function checkEliminations(attacker = null) {
             p.hp = 0;
             addSystemLog(`☠️ ${p.name} has been eliminated from the mission!`);
 
-            // Handle Martyrdom check
             if (p.hasMartyrdom && attacker && attacker.name !== p.name) {
                 addSystemLog(`⚡ Martyrdom triggered! ${attacker.name} also takes lethal damage from ${p.name}!`);
                 dealDamage(attacker, 10, null);
@@ -422,9 +421,9 @@ function dealDamage(target, amount, source) {
 function processCardEffect(p, cardId, targetName, extraParam = null) {
     const target = targetName ? players.find(x => x.name === targetName) : (players.find(x => x.name !== p.name && x.hp > 0) || p);
     const cardData = cardDatabase.find(c => c.id === cardId);
-    if (cardData && !['act_dumpster','act_gofish','act_dis_one'].includes(cardId)) discardPile.push(cardData);
+    if (cardData && !['act_dumpster','act_gofish','act_dis_one','item_gun'].includes(cardId)) discardPile.push(cardData);
 
-    if (['Item', 'Curse', 'Trap'].includes(cardData?.type) && cardId !== 'rx_breach' && cardId !== 'item_memosprite' && cardId !== 'item_mace') {
+    if (['Item', 'Curse', 'Trap'].includes(cardData?.type) && cardId !== 'rx_breach' && cardId !== 'item_memosprite' && cardId !== 'item_mace' && cardId !== 'item_gun') {
         p.activeCards.push(cardId);
     }
     if (cardId === 'rx_breach') p.activeCards.push(cardId);
@@ -432,7 +431,11 @@ function processCardEffect(p, cardId, targetName, extraParam = null) {
 
     switch(cardId) {
         case 'item_gun':
-            addSystemLog(`${p.name} placed a Gun on the table!`);
+            // Gun stays in hand, discards a bullet in front, deals 4 damage to chosen target
+            let bulletCard = cardDatabase.find(c => c.id === 'item_bullet');
+            if (bulletCard) discardPile.push(bulletCard);
+            addSystemLog(`🔫 ${p.name} used a Gun, discarding a Bullet in front of them and firing at ${target ? target.name : 'someone'} for 4 DMG!`);
+            if (target) dealDamage(target, 4, p);
             break;
         case 'item_bullet':
             if (p.activeCards.includes('item_gun')) {
@@ -444,6 +447,27 @@ function processCardEffect(p, cardId, targetName, extraParam = null) {
                 addSystemLog(`${p.name} played a Bullet! Extra turn granted (draw & play)!`);
                 p.extraTurnPending = true;
                 drawCardForHostPlayer(p.name, 1);
+            }
+            break;
+        case 'act_stage':
+            let pIndex = players.findIndex(x => x.name === p.name);
+            let alivePlayers = players.filter(x => x.hp > 0 || x.isRevivedJeremiah);
+            if (alivePlayers.length === 2) {
+                // 2 player game: deal 4 damage to the other player
+                let other = alivePlayers.find(x => x.name !== p.name);
+                if (other) {
+                    addSystemLog(`🎭 Break the Stage! (2-Player) Dealing 4 DMG to ${other.name}!`);
+                    dealDamage(other, 4, p);
+                }
+            } else {
+                // Multi-player game: deal 2 damage to left and right
+                let leftIdx = (pIndex - 1 + players.length) % players.length;
+                let rightIdx = (pIndex + 1) % players.length;
+                let leftPlayer = players[leftIdx];
+                let rightPlayer = players[rightIdx];
+                addSystemLog(`🎭 Break the Stage! Dealing 2 DMG to left (${leftPlayer.name}) and right (${rightPlayer.name})!`);
+                dealDamage(leftPlayer, 2, p);
+                dealDamage(rightPlayer, 2, p);
             }
             break;
         case 'act_hcl': 
@@ -552,7 +576,6 @@ function processCardEffect(p, cardId, targetName, extraParam = null) {
                 if (myHandCount > target.handSize) {
                     addSystemLog(`🔨 Mace strike! ${p.name} deals 4 damage to ${target.name} and discards down!`);
                     dealDamage(target, 4, p);
-                    // Discard hand down to target's hand size
                     let handRef = (p.name === currentPlayerName) ? localHand : (isSinglePlayer && botHands[p.name] ? botHands[p.name] : null);
                     while (handRef && handRef.length > target.handSize) {
                         let discarded = handRef.pop();
@@ -759,7 +782,7 @@ btnPlay.addEventListener('click', () => {
     if (card.id !== 'act_icbm' && !isMyTurn) return alert("Not your turn!");
 
     let targetName = null;
-    if (['act_hcl', 'act_naoh', 'act_icbm', 'act_67', 'act_jeremiah', 'act_boat', 'act_johnny', 'act_mult', 'act_heist', 'act_dis_one', 'item_mace'].includes(card.id)) {
+    if (['item_gun', 'act_hcl', 'act_naoh', 'act_icbm', 'act_67', 'act_jeremiah', 'act_boat', 'act_johnny', 'act_mult', 'act_heist', 'act_dis_one', 'item_mace'].includes(card.id)) {
         targetName = prompt("Enter exact target player name:");
         if (!targetName) return; 
     }
