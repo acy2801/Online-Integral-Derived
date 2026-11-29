@@ -1,4 +1,4 @@
-/* UNO-Style Color Palette */
+/* --- PREVIOUS VARIABLES & BASE BODY CSS STAY THE SAME --- */
 :root {
     --uno-red: #ED1C24;
     --uno-blue: #0072BC;
@@ -9,7 +9,7 @@
 }
 
 body {
-    font-family: 'Arial Black', 'Impact', sans-serif;
+    font-family: 'Roboto', sans-serif;
     background-color: var(--bg-dark);
     color: var(--text-light);
     margin: 0;
@@ -19,168 +19,110 @@ body {
     overflow: hidden;
 }
 
-/* --- LOBBY SCREEN --- */
-#lobby-screen {
-    position: fixed;
-    top: 0; left: 0; width: 100%; height: 100%;
-    background-color: var(--uno-red);
+h1, h2, h3, h4 { font-weight: 900; }
+
+/* Lobby Screen (Keep your existing CSS for this) */
+#lobby-screen { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background-color: var(--uno-red); display: flex; justify-content: center; align-items: center; z-index: 1000; }
+.lobby-box { background: white; color: black; padding: 40px; border-radius: 20px; text-align: center; box-shadow: 0 10px 30px rgba(0,0,0,0.5); border: 8px solid var(--uno-yellow); max-width: 500px; }
+.lobby-box input, .lobby-box button { display: block; width: 90%; margin: 15px auto; padding: 15px; font-size: 18px; font-weight: bold; border-radius: 10px; }
+.lobby-box button { background-color: var(--uno-blue); color: white; border: none; cursor: pointer; text-transform: uppercase; }
+
+/* Header & Layout Grid */
+header { background-color: var(--uno-red); padding: 10px 20px; display: flex; justify-content: space-between; align-items: center; border-bottom: 5px solid var(--uno-yellow); }
+.main-layout { display: grid; grid-template-columns: 3fr 1fr; flex: 1; overflow: hidden; }
+#game-container { display: flex; flex-direction: column; overflow-y: auto; padding: 10px; }
+
+/* --- OPPONENTS GRID --- */
+#opponents-grid {
     display: flex;
-    justify-content: center;
-    align-items: center;
-    z-index: 1000;
-}
-
-.lobby-box {
-    background: white;
-    color: black;
-    padding: 40px;
-    border-radius: 20px;
-    text-align: center;
-    box-shadow: 0 10px 30px rgba(0,0,0,0.5);
-    border: 8px solid var(--uno-yellow);
-}
-
-.lobby-box input, .lobby-box button {
-    display: block;
-    width: 90%;
-    margin: 15px auto;
-    padding: 15px;
-    font-size: 18px;
-    font-weight: bold;
-    border-radius: 10px;
-}
-
-.lobby-box button {
-    background-color: var(--uno-blue);
-    color: white;
-    border: none;
-    cursor: pointer;
-    text-transform: uppercase;
-}
-
-.lobby-box button:hover { background-color: var(--uno-green); }
-
-/* --- MAIN GAME LAYOUT --- */
-header {
-    background-color: var(--uno-red);
-    padding: 10px 20px;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    border-bottom: 5px solid var(--uno-yellow);
-}
-
-header h1 { margin: 0; font-size: 24px; font-style: italic; }
-
-#game-container {
-    display: grid;
-    grid-template-columns: 3fr 1fr;
-    flex: 1;
-    overflow-y: auto;
-}
-
-/* --- CARDS & ZONES --- */
-.player-zone {
-    background: rgba(255,255,255,0.1);
-    margin: 10px;
-    padding: 10px;
-    border-radius: 10px;
-    border-left: 5px solid var(--uno-blue);
-}
-
-#center-board {
-    display: flex;
-    justify-content: space-around;
-    padding: 20px;
-    background: radial-gradient(circle, #333 0%, var(--bg-dark) 100%);
+    gap: 15px;
+    overflow-x: auto;
+    padding-bottom: 10px;
     border-bottom: 2px solid #444;
 }
 
-.card {
-    background-color: white;
-    color: black;
-    border: 8px solid var(--uno-red);
-    border-radius: 15px;
-    padding: 15px;
-    width: 150px;
-    height: 220px;
-    display: inline-block;
-    margin: 10px;
-    box-shadow: 2px 5px 10px rgba(0,0,0,0.3);
-    vertical-align: top;
-    font-family: 'Arial', sans-serif;
-    cursor: pointer;
-    transition: transform 0.2s;
-}
-
-.card:hover {
-    transform: translateY(-10px);
-    border-color: var(--uno-yellow);
-}
-
-.card h4 {
-    margin: 0 0 10px 0;
-    font-family: 'Arial Black', sans-serif;
-    text-transform: uppercase;
-    text-align: center;
-}
-
-#hand-cards-list {
-    list-style: none;
-    padding: 0;
-    display: flex;
-    overflow-x: auto;
-    white-space: nowrap;
-}
-
-/* --- SIDEBAR (LOGS & CHAT) --- */
-#sidebar {
-    background: #222;
-    border-left: 5px solid var(--uno-green);
-    display: flex;
-    flex-direction: column;
-}
-
-#action-log, #chat-system {
-    flex: 1;
-    padding: 10px;
-    overflow-y: auto;
-    font-family: 'Arial', sans-serif;
-}
-
-#chat-system { border-top: 2px solid #444; }
-
-#chat-form {
-    display: flex;
-    margin-top: 10px;
-}
-
-#chat-input {
-    flex: 1;
-    padding: 10px;
-    border-radius: 5px 0 0 5px;
-    border: none;
-}
-
-#btn-send-chat {
-    background: var(--uno-green);
-    color: white;
-    border: none;
-    font-weight: bold;
-    padding: 10px;
-    cursor: pointer;
-    border-radius: 0 5px 5px 0;
-}
-
-/* Game Controls */
-#game-controls button {
-    background: var(--uno-blue);
-    color: white;
-    border: none;
-    padding: 15px;
-    margin: 5px;
-    font-weight: bold;
+.opponent-zone {
+    background: rgba(255,255,255,0.05);
+    border-top: 5px solid var(--uno-blue);
     border-radius: 8px;
+    padding: 10px;
+    min-width: 200px;
+    flex: 1;
+}
+
+.opponent-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.btn-honor-penalty {
+    background: var(--uno-red);
+    color: white;
+    border: none;
+    border-radius: 4px;
+    padding: 5px;
+    font-size: 10px;
     cursor: pointer;
 }
+
+.mini-card {
+    background: white; color: black; font-size: 11px; padding: 2px 6px; border-radius: 3px; font-weight: bold; border: 2px solid var(--bg-dark);
+}
+
+/* --- CENTER BOARD --- */
+#center-board {
+    display: flex;
+    justify-content: center;
+    gap: 40px;
+    padding: 20px;
+    background: radial-gradient(circle, #333 0%, var(--bg-dark) 100%);
+    border-bottom: 2px solid #444;
+    position: relative; /* Needed for animation targeting */
+}
+
+.deck {
+    width: 100px; height: 140px; border-radius: 10px; display: flex; flex-direction: column; justify-content: center; align-items: center; font-weight: bold; border: 4px solid white;
+}
+
+#deck-zone { background-color: var(--uno-blue); }
+.event-deck { background-color: var(--uno-yellow); color: black; border-color: black; }
+#discard-zone { width: 100px; height: 140px; border: 2px dashed #666; border-radius: 10px; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+
+/* --- LOCAL PLAYER & HAND --- */
+#local-player-zone { padding-top: 15px; }
+#hand-cards-list { list-style: none; padding: 0; display: flex; overflow-x: auto; white-space: nowrap; padding-bottom: 10px; }
+
+.card {
+    background-color: white; color: black; border: 8px solid var(--uno-red); border-radius: 15px; padding: 15px; width: 150px; min-width: 150px; height: 220px; display: inline-block; margin: 10px; box-shadow: 2px 5px 10px rgba(0,0,0,0.3); cursor: pointer; transition: transform 0.2s; white-space: normal; word-wrap: break-word; overflow-y: auto; position: relative;
+}
+
+.card:hover { transform: translateY(-15px); border-color: var(--uno-yellow); }
+.card.selected { transform: translateY(-25px); border-color: var(--uno-green); box-shadow: 0 10px 20px rgba(57, 181, 74, 0.5); }
+
+.card-type { font-size: 10px; background: black; color: white; padding: 3px 6px; border-radius: 4px; text-transform: uppercase; position: absolute; top: 10px; left: 10px; }
+.card h4 { margin: 20px 0 10px 0; text-transform: uppercase; text-align: center; }
+
+/* ANIMATION: Playing a card to the discard pile */
+@keyframes playCardAnim {
+    0% { transform: scale(1) translateY(0); opacity: 1; }
+    50% { transform: scale(1.1) translateY(-100px); opacity: 0.8; }
+    100% { transform: scale(0.5) translateY(-300px); opacity: 0; }
+}
+
+.card.playing {
+    animation: playCardAnim 0.4s ease-in forwards;
+    pointer-events: none;
+}
+
+/* Sidebar & Chat */
+#sidebar { background: #222; border-left: 5px solid var(--uno-green); display: flex; flex-direction: column; }
+#action-log, #chat-system { flex: 1; padding: 10px; overflow-y: auto; display: flex; flex-direction: column; }
+#chat-system { border-top: 2px solid #444; }
+#chat-history { flex: 1; overflow-y: auto; margin-bottom: 10px; font-size: 14px; }
+#chat-form { display: flex; margin-top: auto; }
+#chat-input { flex: 1; padding: 10px; border-radius: 5px 0 0 5px; border: none; font-family: inherit; }
+#btn-send-chat { background: var(--uno-green); color: white; border: none; font-weight: bold; padding: 10px; cursor: pointer; border-radius: 0 5px 5px 0; }
+#game-controls { padding: 10px; display: flex; gap: 10px; }
+#game-controls button { background: var(--uno-blue); color: white; border: none; padding: 15px; font-weight: bold; border-radius: 8px; cursor: pointer; flex: 1; }
 #game-controls button:hover { background: var(--uno-yellow); color: black; }
