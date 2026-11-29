@@ -1,10 +1,33 @@
 // ==========================================
-// DOM ELEMENTS & DYNAMIC UI INJECTIONS
+// DOM ELEMENTS & VIEWS
 // ==========================================
 const lobbyScreen = document.getElementById('lobby-screen');
-const btnJoinRoom = document.getElementById('btn-join-room');
+const gameScreen = document.getElementById('game-screen');
+
+// Lobby Views
+const viewInit = document.getElementById('view-init');
+const viewHost = document.getElementById('view-host');
+const viewJoin = document.getElementById('view-join');
+const viewWaiting = document.getElementById('view-waiting');
+
+// Lobby Inputs & Buttons
 const playerNameInput = document.getElementById('player-name');
-const roomCodeInput = document.getElementById('room-code-input');
+const btnGotoHost = document.getElementById('btn-goto-host');
+const btnGotoJoin = document.getElementById('btn-goto-join');
+const btnsBack = document.querySelectorAll('.btn-back');
+
+const hostRoomCodeInput = document.getElementById('host-room-code');
+const btnCreateRoom = document.getElementById('btn-create-room');
+
+const joinRoomCodeInput = document.getElementById('join-room-code');
+const btnJoinRoom = document.getElementById('btn-join-room');
+
+const lobbyTitle = document.getElementById('lobby-room-title');
+const lobbyPlayersList = document.getElementById('lobby-players-list');
+const btnStartGame = document.getElementById('btn-start-game');
+const lobbyWaitingMsg = document.getElementById('lobby-waiting-msg');
+
+// Game Elements
 const chatForm = document.getElementById('chat-form');
 const chatInput = document.getElementById('chat-input');
 const chatHistory = document.getElementById('chat-history');
@@ -14,15 +37,14 @@ const handCardsList = document.getElementById('hand-cards-list');
 
 const btnPlay = document.getElementById('btn-play');
 const btnDiscard = document.getElementById('btn-discard');
-const btnFireGun = document.getElementById('btn-fire-gun') || document.createElement('button'); // Fallback if missing from HTML
+const btnFireGun = document.getElementById('btn-fire-gun');
 
-// 1. Generic Modal for Challenges & Elections
+// Dynamic Modals & Banners
 const modalContainer = document.createElement('div');
 modalContainer.id = "game-modal";
 modalContainer.style.cssText = "display:none; position:fixed; top:50%; left:50%; transform:translate(-50%, -50%); background:rgba(20, 25, 35, 0.95); padding:25px; border:2px solid var(--neon-blue); border-radius:15px; z-index:1000; text-align:center; box-shadow:0 0 30px var(--neon-blue); color:white; width: 300px;";
 document.body.appendChild(modalContainer);
 
-// 2. Interrupt Banner for "Nuh Uh"
 const interruptBanner = document.createElement('div');
 interruptBanner.style.cssText = "display:none; position:fixed; top:10%; left:50%; transform:translateX(-50%); background:var(--neon-pink); padding:15px 30px; border-radius:10px; z-index:2000; color:white; font-family:'Orbitron', sans-serif; box-shadow:0 0 20px var(--neon-pink); transition: 0.3s;";
 document.body.appendChild(interruptBanner);
@@ -36,7 +58,7 @@ const cardDatabase = [
     { id: 'item_potato', name: 'Potato', type: 'Item', text: 'Place. After 3 turns, heal 5 HP.' },
     { id: 'item_benzene', name: 'Benzene', type: 'Reaction', text: 'Discard when taking damage to heal 1 HP.' },
     { id: 'item_armor', name: 'Armor Class', type: 'Item', text: 'Place. Negates damage of 2 or less. (2 uses)' },
-    { id: 'act_line', name: 'The Line, The Lines', type: 'Action', text: 'Deal 1 damage to EVERY player (including you).' },
+    { id: 'act_line', name: 'The Line', type: 'Action', text: 'Deal 1 damage to EVERY player (including you).' },
     { id: 'act_67', name: '67', type: 'Action', text: 'Target HP becomes 6. Your HP becomes 7.' },
     { id: 'act_boat', name: 'Boat of Shame', type: 'Action', text: 'Target must speak in Park terms or lose 2 HP.' },
     { id: 'act_compass', name: 'The Lost Compass', type: 'Action', text: 'Shuffle all placed cards and redistribute randomly.' },
@@ -59,7 +81,7 @@ const cardDatabase = [
 ];
 
 const eventDatabase = [
-    { id: 'ev_schedule', name: 'Extended Schedule', text: 'Bonus turn for everyone (Skipping normal turns this round).' },
+    { id: 'ev_schedule', name: 'Extended Schedule', text: 'Bonus turn for everyone.' },
     { id: 'ev_crisis', name: 'Economic Crisis', text: 'If you have >3 cards, discard 1.' },
     { id: 'ev_surge', name: 'Power Surge', text: 'Everyone draws 1, then discards 1.' },
     { id: 'ev_election', name: 'Midterm Elections', text: 'Vote for a player to take 2 DMG and draw 2 cards.' },
@@ -88,33 +110,52 @@ let selectedCardIndex = null;
 let activeEvent = null;
 let electionVotes = {};
 
-// Interrupt Engine State (Host Only)
 let pendingAction = null;
 let interruptTimerId = null;
-
 let globalModifiers = { suddenDeath: false, scheduleExtended: false };
 
 // ==========================================
-// LOBBY & NETWORKING (PEERJS)
+// LOBBY NAVIGATION & NETWORKING
 // ==========================================
-btnJoinRoom.addEventListener('click', () => {
-    const name = playerNameInput.value.trim();
-    const room = roomCodeInput.value.trim().toUpperCase();
-    if (!name || !room) return alert("Enter name and room code.");
+btnGotoHost.addEventListener('click', () => {
+    if (!playerNameInput.value.trim()) return alert("Enter a player name first.");
+    currentPlayerName = playerNameInput.value.trim();
+    viewInit.style.display = 'none';
+    viewHost.style.display = 'block';
+});
 
-    currentPlayerName = name;
-    currentRoomCode = `IDGAME-${room}`; 
-    btnJoinRoom.innerText = "Connecting...";
-    btnJoinRoom.disabled = true;
+btnGotoJoin.addEventListener('click', () => {
+    if (!playerNameInput.value.trim()) return alert("Enter a player name first.");
+    currentPlayerName = playerNameInput.value.trim();
+    viewInit.style.display = 'none';
+    viewJoin.style.display = 'block';
+});
+
+btnsBack.forEach(btn => btn.addEventListener('click', () => {
+    viewHost.style.display = 'none';
+    viewJoin.style.display = 'none';
+    viewInit.style.display = 'block';
+}));
+
+btnCreateRoom.addEventListener('click', () => {
+    const room = hostRoomCodeInput.value.trim().toUpperCase();
+    if (!room) return alert("Enter a custom room code to host.");
+
+    currentRoomCode = `IDGAME-${room}`;
+    btnCreateRoom.innerText = "Creating...";
+    btnCreateRoom.disabled = true;
 
     peer = new Peer(currentRoomCode);
 
     peer.on('open', (id) => {
         isHost = true;
-        startGameUI();
-        addSystemLog(`Room created. You are the Host.`);
         players.push(createPlayer(currentPlayerName));
-        initializeGameHost();
+        
+        viewHost.style.display = 'none';
+        viewWaiting.style.display = 'block';
+        lobbyTitle.innerText = `Room: ${room}`;
+        btnStartGame.style.display = 'block';
+        updateLobbyList();
 
         peer.on('connection', (conn) => {
             clientConnections.push(conn);
@@ -123,31 +164,68 @@ btnJoinRoom.addEventListener('click', () => {
     });
 
     peer.on('error', (err) => {
-        if (err.type === 'unavailable-id') {
-            peer = new Peer();
-            peer.on('open', () => {
-                isHost = false;
-                hostConnection = peer.connect(currentRoomCode);
-                hostConnection.on('open', () => {
-                    startGameUI();
-                    hostConnection.send({ type: 'JOIN', name: currentPlayerName });
-                });
-                hostConnection.on('data', (data) => handleIncomingData(data));
-            });
-        }
+        alert("Failed to create room. It might already exist.");
+        btnCreateRoom.innerText = "Create Lobby";
+        btnCreateRoom.disabled = false;
     });
+});
+
+btnJoinRoom.addEventListener('click', () => {
+    const room = joinRoomCodeInput.value.trim().toUpperCase();
+    if (!room) return alert("Enter the room code to join.");
+
+    currentRoomCode = `IDGAME-${room}`;
+    btnJoinRoom.innerText = "Connecting...";
+    btnJoinRoom.disabled = true;
+
+    peer = new Peer();
+    peer.on('open', () => {
+        isHost = false;
+        hostConnection = peer.connect(currentRoomCode);
+        
+        hostConnection.on('open', () => {
+            viewJoin.style.display = 'none';
+            viewWaiting.style.display = 'block';
+            lobbyTitle.innerText = `Room: ${room}`;
+            lobbyWaitingMsg.style.display = 'block';
+            
+            hostConnection.send({ type: 'JOIN', name: currentPlayerName });
+        });
+        
+        hostConnection.on('data', (data) => handleIncomingData(data));
+        
+        hostConnection.on('error', () => {
+            alert("Could not connect to host.");
+            btnJoinRoom.innerText = "Connect";
+            btnJoinRoom.disabled = false;
+        });
+    });
+});
+
+btnStartGame.addEventListener('click', () => {
+    if (!isHost) return;
+    initializeGameHost();
+    broadcast({ type: 'START_GAME' });
+    launchGameUI();
 });
 
 function createPlayer(name) {
     return { 
         name: name, hp: 10, handSize: 0, activeCards: [], isSkipped: false, 
-        cardsPlayedThisTurn: 0, // For Blindness
-        delayedAttacks: [],     // For Sloth
+        cardsPlayedThisTurn: 0, delayedAttacks: [], 
         status: { armor: 0, doubleDmg: false, johnny: 0, potato: 0 }
     };
 }
 
-function startGameUI() { lobbyScreen.style.display = "none"; }
+function updateLobbyList() {
+    lobbyPlayersList.innerHTML = players.map(p => `<li>${p.name}</li>`).join('');
+}
+
+function launchGameUI() {
+    lobbyScreen.style.display = "none";
+    gameScreen.style.display = "flex";
+    addSystemLog("Game started!");
+}
 
 function broadcast(data) {
     if (isHost) {
@@ -165,10 +243,7 @@ function drawCardForHostPlayer(pName, amount = 1) {
             const p = players.find(x => x.name === pName);
             p.handSize++;
             if (pName === currentPlayerName) { localHand.push(card); renderLocalHand(); }
-            else { 
-                const targetConn = clientConnections.find(c => c.peer === pName); // Approximate
-                broadcast({ type: 'RECEIVE_CARD', card: card, target: pName });
-            }
+            else { broadcast({ type: 'RECEIVE_CARD', card: card, target: pName }); }
         }
     }
     syncState();
@@ -199,26 +274,22 @@ function syncState() {
 }
 
 // ==========================================
-// HOST ENGINE LOGIC (Damage, Heals, Events)
+// HOST ENGINE LOGIC
 // ==========================================
 function dealDamage(target, amount, source) {
     if (!target) return;
-
     let finalDmg = amount;
     const isBreach = source && source.activeCards.includes('rx_breach');
     
-    // Status Modifiers
     if (target.status.doubleDmg || target.activeCards.includes('curse_berserk')) finalDmg *= 2;
     if (source && (source.status.doubleDmg || source.activeCards.includes('curse_berserk'))) finalDmg *= 2;
     
-    // Sloth Check - Delay Attack
     if (source && source.activeCards.includes('curse_sloth') && amount > 0) {
-        addSystemLog(`Sloth Curse: ${source.name}'s attack is delayed until ${target.name}'s turn!`);
+        addSystemLog(`Sloth Curse: ${source.name}'s attack is delayed!`);
         target.delayedAttacks.push({ dmg: finalDmg + 2, source: source.name });
         return; 
     }
 
-    // Armor check (Breach bypasses armor)
     if (target.status.armor > 0 && finalDmg <= 2 && !isBreach) {
         target.status.armor--;
         addSystemLog(`${target.name}'s Armor absorbed the hit!`);
@@ -226,7 +297,6 @@ function dealDamage(target, amount, source) {
         return;
     }
 
-    // Benzene Check
     if (target.activeCards.includes('item_benzene')) {
         target.activeCards = target.activeCards.filter(c => c !== 'item_benzene');
         addSystemLog(`${target.name} discarded Benzene to heal 1 HP!`);
@@ -238,12 +308,8 @@ function dealDamage(target, amount, source) {
 }
 
 function healPlayer(target, amount) {
-    if (globalModifiers.suddenDeath) {
-        addSystemLog(`Sudden Death active! ${target.name} cannot heal.`);
-        return;
-    }
+    if (globalModifiers.suddenDeath) return addSystemLog(`Sudden Death active! ${target.name} cannot heal.`);
     
-    // Trap Check
     let trapped = false;
     players.forEach(pl => {
         const trapIdx = pl.activeCards.indexOf('trap_heal');
@@ -263,7 +329,7 @@ function processCardEffect(p, cardId, targetName) {
     const cardData = cardDatabase.find(c => c.id === cardId);
 
     if (['Item', 'Curse', 'Trap'].includes(cardData.type) && cardId !== 'rx_breach') p.activeCards.push(cardId);
-    if (cardId === 'rx_breach') p.activeCards.push(cardId); // Breach is item type in db
+    if (cardId === 'rx_breach') p.activeCards.push(cardId);
 
     if (cardId === 'item_potato') p.status.potato = 3;
     if (cardId === 'item_armor') p.status.armor = 2;
@@ -304,9 +370,6 @@ function processCardEffect(p, cardId, targetName) {
     }
 }
 
-// ==========================================
-// AUTOMATED EVENTS ENGINE
-// ==========================================
 function triggerEvent(ev) {
     activeEvent = ev;
     broadcast({ type: 'SYSTEM_LOG', msg: `🎲 Event Triggered: ${ev.name} - ${ev.text}` });
@@ -320,11 +383,7 @@ function triggerEvent(ev) {
             players.forEach(p => drawCardForHostPlayer(p.name, 1));
             broadcast({ type: 'FORCE_DISCARD_1' });
             break;
-        case 'ev_crisis':
-            players.forEach(p => {
-                if(p.handSize > 3) broadcast({ type: 'FORCE_DISCARD_1', target: p.name });
-            });
-            break;
+        case 'ev_crisis': players.forEach(p => { if(p.handSize > 3) broadcast({ type: 'FORCE_DISCARD_1', target: p.name }); }); break;
         case 'ev_tax':
             let maxHp = Math.max(...players.map(p => p.hp));
             let minHp = Math.min(...players.map(p => p.hp));
@@ -334,18 +393,13 @@ function triggerEvent(ev) {
             });
             break;
         case 'ev_lottery':
-            players.forEach(p => {
-                if(Math.random() < 0.5) drawCardForHostPlayer(p.name, 2);
-                else dealDamage(p, 2, null);
-            });
+            players.forEach(p => { if(Math.random() < 0.5) drawCardForHostPlayer(p.name, 2); else dealDamage(p, 2, null); });
             break;
         case 'ev_election':
             electionVotes = {};
             broadcast({ type: 'UI_PROMPT', promptType: 'ELECTION', title: 'Midterm Elections', desc: 'Vote for someone to take 2 DMG and Draw 2.', options: players.map(p=>p.name) });
             break;
-        case 'ev_shake':
-            players.forEach(p => p.activeCards = []);
-            break;
+        case 'ev_shake': players.forEach(p => p.activeCards = []); break;
     }
     syncState();
 }
@@ -353,13 +407,25 @@ function triggerEvent(ev) {
 // ==========================================
 // INCOMING DATA HANDLER
 // ==========================================
+function formatTime() {
+    return new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+}
+
 function handleIncomingData(data, senderConn) {
+    // Lobby Phase
     if (data.type === 'JOIN' && isHost) {
         players.push(createPlayer(data.name));
-        addSystemLog(`${data.name} joined.`);
-        syncState();
+        broadcast({ type: 'LOBBY_UPDATE', players: players });
+    }
+    if (data.type === 'LOBBY_UPDATE') {
+        players = data.players;
+        updateLobbyList();
+    }
+    if (data.type === 'START_GAME' && !isHost) {
+        launchGameUI();
     }
     
+    // Game Phase
     if (data.type === 'SYNC_STATE') {
         players = data.players;
         document.getElementById('deck-count').innerText = data.deckCount;
@@ -369,7 +435,6 @@ function handleIncomingData(data, senderConn) {
         updateLocalStats();
         
         const currentTurnPlayer = players[data.turnIndex];
-        document.getElementById('current-player-display').innerText = currentTurnPlayer ? currentTurnPlayer.name : "";
         
         if (currentTurnPlayer && currentTurnPlayer.name === currentPlayerName && !isMyTurn) startMyTurn();
         else if (currentTurnPlayer && currentTurnPlayer.name !== currentPlayerName) isMyTurn = false;
@@ -396,11 +461,9 @@ function handleIncomingData(data, senderConn) {
         }
     }
 
-    // --- INTERRUPT ENGINE (NUH UH) ---
     if (data.type === 'PLAY_CARD' && isHost) {
         const p = players.find(x => x.name === data.name);
         
-        // Handle Nuh Uh actively being played
         if (data.cardId === 'rx_nuhuh') {
             p.handSize--;
             document.getElementById('top-discard-card').innerHTML = `<h4>Nuh Uh</h4>`;
@@ -410,7 +473,7 @@ function handleIncomingData(data, senderConn) {
                 pendingAction = null;
                 broadcast({ type: 'INTERRUPT_END' });
                 syncState();
-                advanceTurn(); // Proceed to next turn since action was blocked
+                advanceTurn(); 
             } else {
                 addSystemLog(`${data.name} wasted a Nuh Uh on nothing.`);
                 syncState();
@@ -425,7 +488,6 @@ function handleIncomingData(data, senderConn) {
         const canBeNegated = ['Action', 'Trap', 'Curse', 'Item'].includes(data.cardType);
         
         if (canBeNegated && !isBreach) {
-            // Enter Pending State
             pendingAction = { player: p, cardId: data.cardId, targetName: data.target, cardName: data.cardName, cardType: data.cardType };
             broadcast({ type: 'INTERRUPT_START', msg: `${data.name} played ${data.cardName}. 4 seconds to Nuh Uh!` });
             
@@ -443,7 +505,6 @@ function handleIncomingData(data, senderConn) {
                 }
             }, 4000);
         } else {
-            // Immediate Resolution (Breach active or un-negatable)
             if (isBreach) addSystemLog(`⚠️ BREACH ACTIVE: ${data.name}'s ${data.cardName} cannot be negated!`);
             else addSystemLog(`${data.name} played ${data.cardName}`);
             
@@ -454,15 +515,9 @@ function handleIncomingData(data, senderConn) {
         }
     }
 
-    if (data.type === 'INTERRUPT_START') {
-        interruptBanner.innerText = data.msg;
-        interruptBanner.style.display = "block";
-    }
-    if (data.type === 'INTERRUPT_END') {
-        interruptBanner.style.display = "none";
-    }
+    if (data.type === 'INTERRUPT_START') { interruptBanner.innerText = data.msg; interruptBanner.style.display = "block"; }
+    if (data.type === 'INTERRUPT_END') { interruptBanner.style.display = "none"; }
 
-    // --- GUN FIRE ---
     if (data.type === 'FIRE_GUN' && isHost) {
         const p = players.find(x => x.name === data.name);
         const t = players.find(x => x.name === data.target);
@@ -472,29 +527,22 @@ function handleIncomingData(data, senderConn) {
         syncState();
     }
 
-    // --- FORCED DISCARDS ---
     if (data.type === 'FORCE_DISCARD_ALL' && data.target === currentPlayerName) {
-        localHand = [];
-        renderLocalHand();
-        broadcast({ type: 'ACTION_LOG', msg: `${currentPlayerName} discarded their entire hand.` });
+        localHand = []; renderLocalHand(); broadcast({ type: 'ACTION_LOG', msg: `${currentPlayerName} discarded their hand.` });
     }
     if (data.type === 'FORCE_DISCARD_1' && (!data.target || data.target === currentPlayerName)) {
         if (localHand.length > 0) {
-            const discarded = localHand.pop();
-            renderLocalHand();
-            addSystemLog(`You were forced to discard a card.`);
+            localHand.pop(); renderLocalHand(); addSystemLog(`You were forced to discard a card.`);
             broadcast({ type: 'DISCARD_CARD', name: currentPlayerName, silent: true });
         }
     }
 
     if (data.type === 'DISCARD_CARD' && isHost) {
-        players.find(p => p.name === data.name).handSize--;
-        syncState();
+        players.find(p => p.name === data.name).handSize--; syncState();
         if (!data.silent) advanceTurn();
     }
     if (data.type === 'END_TURN' && isHost) advanceTurn();
 
-    // --- MODALS & ELECTIONS ---
     if (data.type === 'UI_PROMPT') {
         modalContainer.innerHTML = `<h3 style="margin-bottom:10px;">${data.title}</h3><p style="margin-bottom:20px;">${data.desc}</p>`;
         
@@ -510,9 +558,7 @@ function handleIncomingData(data, senderConn) {
         else if (data.promptType === 'ELECTION') {
             data.options.forEach(opt => {
                 const btn = document.createElement('button');
-                btn.className = "action-btn";
-                btn.style.margin = "5px";
-                btn.innerText = opt;
+                btn.className = "action-btn"; btn.style.margin = "5px"; btn.innerText = opt;
                 btn.onclick = () => { modalContainer.style.display = "none"; broadcast({ type: 'ELECTION_VOTE', target: opt }); };
                 modalContainer.appendChild(btn);
             });
@@ -521,37 +567,23 @@ function handleIncomingData(data, senderConn) {
     }
 
     if (data.type === 'CHALLENGE_RESPONSE' && isHost) {
-        if (data.action === 'DMG_3') {
-            dealDamage(players.find(p => p.name === data.name), 3, null);
-            addSystemLog(`${data.name} failed the challenge and took 3 DMG.`);
-            syncState();
-        }
+        if (data.action === 'DMG_3') { dealDamage(players.find(p => p.name === data.name), 3, null); syncState(); }
     }
 
     if (data.type === 'ELECTION_VOTE' && isHost) {
         electionVotes[data.target] = (electionVotes[data.target] || 0) + 1;
-        
-        // Check if everyone voted
         let totalVotes = Object.values(electionVotes).reduce((a, b) => a + b, 0);
         if (totalVotes === players.length) {
-            let highestVotes = 0;
-            let loser = null;
-            for (const [nominee, count] of Object.entries(electionVotes)) {
-                if (count > highestVotes) { highestVotes = count; loser = nominee; }
-            }
-            if (loser) {
-                addSystemLog(`🗳️ ${loser} won the Election with ${highestVotes} votes! Taking 2 DMG and Drawing 2.`);
-                dealDamage(players.find(p=>p.name === loser), 2, null);
-                drawCardForHostPlayer(loser, 2);
-            }
+            let highestVotes = 0; let loser = null;
+            for (const [nominee, count] of Object.entries(electionVotes)) { if (count > highestVotes) { highestVotes = count; loser = nominee; } }
+            if (loser) { dealDamage(players.find(p=>p.name === loser), 2, null); drawCardForHostPlayer(loser, 2); }
         }
     }
 
-    // --- UTILS ---
     if (data.type === 'TRIGGER_SHAKE') triggerShake(data.targetName);
     if (data.type === 'SYSTEM_LOG') addSystemLog(data.msg);
     if (data.type === 'CHAT') {
-        chatHistory.innerHTML += `<p><strong>${data.name}:</strong> ${data.message}</p>`;
+        chatHistory.innerHTML += `<p><span class="chat-time">[${data.time}]</span> <strong>${data.name}:</strong> ${data.message}</p>`;
         chatHistory.scrollTop = chatHistory.scrollHeight;
         if (isHost && senderConn) clientConnections.forEach(c => { if (c !== senderConn) c.send(data); });
     }
@@ -563,46 +595,29 @@ function handleIncomingData(data, senderConn) {
 function startMyTurn() {
     isMyTurn = true;
     addSystemLog("Your turn!");
-    
     const me = players.find(p => p.name === currentPlayerName);
-    if (me.isSkipped) {
-        addSystemLog("You were skipped!");
-        broadcast({ type: 'END_TURN' });
-        return;
-    }
-
+    if (me.isSkipped) { broadcast({ type: 'END_TURN' }); return; }
     broadcast({ type: 'DRAW_REQUEST', name: currentPlayerName });
     if (me.activeCards.includes('curse_blind')) broadcast({ type: 'DRAW_REQUEST', name: currentPlayerName });
 }
 
 function advanceTurn() {
     if (!isHost) return;
-    
     const prevPlayer = players[turnIndex];
     if (prevPlayer) {
-        prevPlayer.status.doubleDmg = false; 
-        prevPlayer.cardsPlayedThisTurn = 0; 
-        
-        // Potato Tick
+        prevPlayer.status.doubleDmg = false; prevPlayer.cardsPlayedThisTurn = 0; 
         if (prevPlayer.status.potato > 0) {
             prevPlayer.status.potato--;
             if (prevPlayer.status.potato === 0 && prevPlayer.activeCards.includes('item_potato')) {
-                addSystemLog(`${prevPlayer.name}'s Potato matured! Healing 5 HP.`);
                 healPlayer(prevPlayer, 5);
                 prevPlayer.activeCards = prevPlayer.activeCards.filter(c => c !== 'item_potato');
             }
         }
     }
     
-    // Advance Index unless Extended Schedule
-    if (globalModifiers.scheduleExtended) {
-        addSystemLog(`Extended Schedule: Skipping turn advancement. Same player goes again.`);
-        globalModifiers.scheduleExtended = false; // Disable after one loop
-    } else {
-        turnIndex++;
-    }
+    if (globalModifiers.scheduleExtended) globalModifiers.scheduleExtended = false;
+    else turnIndex++;
 
-    // End of Round triggers
     if (turnIndex >= players.length) {
         turnIndex = 0;
         const roll = Math.floor(Math.random() * 6) + 1;
@@ -611,56 +626,37 @@ function advanceTurn() {
 
     const newPlayer = players[turnIndex];
     if (newPlayer) {
-        // Johnny Poison Tick
-        if (newPlayer.status.johnny > 0) {
-            addSystemLog(`${newPlayer.name} took 1 Poison DMG from Johnny.`);
-            dealDamage(newPlayer, 1, null);
-            newPlayer.status.johnny--;
-        }
-        // Sloth Delayed Attacks
+        if (newPlayer.status.johnny > 0) { dealDamage(newPlayer, 1, null); newPlayer.status.johnny--; }
         if (newPlayer.delayedAttacks.length > 0) {
-            newPlayer.delayedAttacks.forEach(atk => {
-                addSystemLog(`Sloth Curse hits! ${newPlayer.name} takes ${atk.dmg} delayed DMG from ${atk.source}.`);
-                dealDamage(newPlayer, atk.dmg, null);
-            });
+            newPlayer.delayedAttacks.forEach(atk => dealDamage(newPlayer, atk.dmg, null));
             newPlayer.delayedAttacks = [];
         }
     }
-
     syncState();
 }
 
 // ==========================================
-// PLAYER ACTIONS (UI CLICKS)
+// PLAYER ACTIONS
 // ==========================================
 btnPlay.addEventListener('click', () => {
     if (selectedCardIndex === null) return;
     const card = localHand[selectedCardIndex];
     const me = players.find(p => p.name === currentPlayerName);
 
-    // Turn & Blindness Checks
-    if (card.type !== 'Reaction' && !isMyTurn) return alert("You can only play this on your turn.");
-    if (isMyTurn && me.activeCards.includes('curse_blind') && me.cardsPlayedThisTurn >= 2) return alert("Blindness limits you to 2 cards per turn.");
+    if (card.type !== 'Reaction' && !isMyTurn) return alert("Play this on your turn.");
+    if (isMyTurn && me.activeCards.includes('curse_blind') && me.cardsPlayedThisTurn >= 2) return alert("Blindness limits you to 2 cards.");
     
-    // Target Selection
     let targetName = null;
-    const targetedCards = ['act_67', 'act_boat', 'act_hcl', 'act_naoh', 'act_johnny', 'act_mult', 'act_icbm'];
-    
-    if (targetedCards.includes(card.id)) {
+    if (['act_67', 'act_boat', 'act_hcl', 'act_naoh', 'act_johnny', 'act_mult', 'act_icbm'].includes(card.id)) {
         targetName = prompt("Enter the exact name of your target:");
         if (!targetName) return; 
     }
 
-    // If it's a reaction (Nuh Uh), it can be played out of turn
-    if (card.id === 'rx_nuhuh') {
-        const pendingBannerActive = interruptBanner.style.display === 'block';
-        if (!pendingBannerActive) return alert("There is no active card to Nuh Uh!");
-    }
+    if (card.id === 'rx_nuhuh' && interruptBanner.style.display !== 'block') return alert("There is no active card to Nuh Uh!");
 
     localHand.splice(selectedCardIndex, 1);
     selectedCardIndex = null;
     renderLocalHand();
-    
     broadcast({ type: 'PLAY_CARD', name: currentPlayerName, cardId: card.id, cardName: card.name, cardType: card.type, target: targetName });
 });
 
@@ -673,39 +669,32 @@ btnDiscard.addEventListener('click', () => {
 });
 
 btnFireGun.addEventListener('click', () => {
-    if (!isMyTurn) return alert("You can only shoot on your turn.");
-    
+    if (!isMyTurn) return;
     const me = players.find(p => p.name === currentPlayerName);
-    if (!me.activeCards.includes('item_gun')) return alert("You don't have a Gun on the board.");
-    
+    if (!me.activeCards.includes('item_gun')) return alert("You don't have a Gun placed.");
     const bulletIndex = localHand.findIndex(c => c.id === 'item_bullet');
-    if (bulletIndex === -1) return alert("You need a Bullet in your hand to fire the Gun.");
-
-    const targetName = prompt("Who are you shooting? (Enter exact name)");
+    if (bulletIndex === -1) return alert("You need a Bullet in your hand.");
+    const targetName = prompt("Shoot who? (exact name)");
     if (!targetName) return;
-
     localHand.splice(bulletIndex, 1);
     renderLocalHand();
     broadcast({ type: 'FIRE_GUN', name: currentPlayerName, target: targetName });
 });
 
 // ==========================================
-// UI RENDERERS & ANIMATIONS
+// UI RENDERERS
 // ==========================================
 function renderLocalHand() {
     handCardsList.innerHTML = "";
     const me = players.find(p => p.name === currentPlayerName);
     if (!me) return;
 
-    const isBlind = me.activeCards.includes('curse_blind');
-
     localHand.forEach((card, index) => {
         const li = document.createElement('li');
         li.className = "card anim-draw";
         li.style.animationDelay = `${index * 0.05}s`;
-        li.dataset.index = index;
         
-        if (isBlind) li.innerHTML = `<span class="card-type">???</span><h4>BLIND CURSE</h4><p>You cannot see this card.</p>`;
+        if (me.activeCards.includes('curse_blind')) li.innerHTML = `<span class="card-type">???</span><h4>BLIND</h4><p>Hidden.</p>`;
         else li.innerHTML = `<span class="card-type">${card.type}</span><h4>${card.name}</h4><p>${card.text}</p>`;
         
         li.addEventListener('click', () => {
@@ -719,67 +708,52 @@ function renderLocalHand() {
 
 function updateOpponentsGrid() {
     opponentsGrid.innerHTML = "";
-    const currentTurnPlayer = players[turnIndex];
+    const turnP = players[turnIndex];
 
     players.forEach(p => {
         if (p.name === currentPlayerName) return; 
-        
-        const activeCardsHTML = p.activeCards.map(c => {
-            const cd = cardDatabase.find(db => db.id === c);
-            return `<span class="mini-card">${cd.type === 'Trap' ? 'Face Down Card' : cd.name}</span>`;
-        }).join('');
-
-        const isTheirTurn = currentTurnPlayer && currentTurnPlayer.name === p.name;
+        const cardsHTML = p.activeCards.map(c => `<span class="mini-card">${cardDatabase.find(db => db.id === c).name}</span>`).join('');
+        const isTheirTurn = turnP && turnP.name === p.name;
         
         const article = document.createElement('article');
         article.className = `opponent-zone ${isTheirTurn ? 'active-turn' : ''}`;
         article.id = `zone-${p.name.replace(/\s+/g, '-')}`;
-        article.innerHTML = `
-            <div class="opponent-header"><h3>${p.name}</h3></div>
-            <p>HP: <strong>${p.hp} / 10</strong> | Cards: <strong>${p.handSize}</strong></p>
-            <div class="active-board-cards">${activeCardsHTML}</div>
-        `;
+        article.innerHTML = `<h3>${p.name}</h3><p class="health-badge">${p.hp} HP</p><p>Cards: ${p.handSize}</p><div>${cardsHTML}</div>`;
         opponentsGrid.appendChild(article);
     });
 
     const localZone = document.getElementById('local-player-zone');
-    if (localZone && currentTurnPlayer && currentTurnPlayer.name === currentPlayerName) localZone.classList.add('active-turn');
+    if (localZone && turnP && turnP.name === currentPlayerName) localZone.classList.add('active-turn');
     else if (localZone) localZone.classList.remove('active-turn');
 }
 
 function updateLocalStats() {
     const me = players.find(p => p.name === currentPlayerName);
     if (!me) return;
-    
-    const hpDisplay = document.getElementById('my-hp') || document.getElementById('p1-hp');
-    if(hpDisplay) hpDisplay.innerText = me.hp;
-    
+    document.getElementById('my-hp').innerText = me.hp;
     document.getElementById('my-active-board').innerHTML = me.activeCards.length > 0 
-        ? me.activeCards.map(c => {
-            const cd = cardDatabase.find(x => x.id === c);
-            return `<span class="mini-card">${cd.type === 'Trap' ? 'Trap (Face Down)' : cd.name}</span>`;
-        }).join(' ')
+        ? me.activeCards.map(c => `<span class="mini-card">${cardDatabase.find(x => x.id === c).name}</span>`).join(' ')
         : `<p><em>No active cards</em></p>`;
 }
 
-function triggerShake(targetName) {
-    let el = (targetName === currentPlayerName) ? document.getElementById('local-player-zone') : document.getElementById(`zone-${targetName.replace(/\s+/g, '-')}`);
+function triggerShake(tName) {
+    let el = (tName === currentPlayerName) ? document.getElementById('local-player-zone') : document.getElementById(`zone-${tName.replace(/\s+/g, '-')}`);
     if (el) {
-        el.classList.remove('anim-shake');
-        void el.offsetWidth; 
-        el.classList.add('anim-shake');
-        setTimeout(() => el.classList.remove('anim-shake'), 400);
+        el.style.transform = "translateX(5px)";
+        setTimeout(() => el.style.transform = "translateX(-5px)", 100);
+        setTimeout(() => el.style.transform = "translateX(5px)", 200);
+        setTimeout(() => el.style.transform = "translateX(0)", 300);
     }
 }
 
 function addSystemLog(text) {
-    logMessages.innerHTML += `<li><em>System: ${text}</em></li>`;
+    logMessages.innerHTML += `<li><em>[${formatTime()}] System: ${text}</em></li>`;
     logMessages.scrollTop = logMessages.scrollHeight;
 }
 
 chatForm.addEventListener('submit', (e) => {
     e.preventDefault();
     if (!chatInput.value.trim()) return;
-    broadcast({ type: 'CHAT', name: currentPlayerName, message: chatInput.value.trim() });
+    broadcast({ type: 'CHAT', name: currentPlayerName, message: chatInput.value.trim(), time: formatTime() });
     chatInput.value = "";
 });
