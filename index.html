@@ -3,103 +3,113 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Integral Derived</title>
-    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="style.css">
+    <title>Card Game - Scuffed Table UI</title>
+    <link rel="stylesheet" href="styles.css">
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700&family=Roboto:wght@400;700&display=swap" rel="stylesheet">
+    <script src="https://unpkg.com/peerjs@1.4.7/dist/peerjs.min.js"></script>
 </head>
 <body>
-    <!-- Space Background -->
-    <div id="stars"></div>
-    <div id="stars2"></div>
-    <div id="stars3"></div>
 
-    <!-- Room Code Lobby -->
-    <div id="lobby-screen">
-        <div class="lobby-box glass-panel">
-            <h1 class="neon-title">Integral Derived</h1>
+    <!-- LOBBY SCREEN -->
+    <div id="lobby-screen" class="screen">
+        <div class="lobby-box">
+            <h1>TABLETOP BRAWL</h1>
             <div class="input-group">
-                <input type="text" id="player-name" placeholder="Enter Astronaut Name" required>
-                <input type="text" id="room-code-input" placeholder="Room Code (e.g. 1234)" required>
-                
-                <div style="display: flex; gap: 10px; margin-top: 10px;">
-                    <button id="btn-host-room" class="neon-btn" style="flex: 1;">Host Game</button>
-                    <button id="btn-join-room" class="neon-btn" style="flex: 1;">Join Game</button>
+                <label for="player-name">Your Name</label>
+                <input type="text" id="player-name" placeholder="Enter name...">
+            </div>
+            <div class="input-group">
+                <label for="room-code-input">Room Code</label>
+                <input type="text" id="room-code-input" placeholder="e.g. 1234">
+            </div>
+            <div class="button-group">
+                <button id="btn-create-room" class="neon-btn host-btn">Create Room</button>
+                <button id="btn-join-room" class="neon-btn join-btn">Join Room</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MAIN GAME SCREEN -->
+    <div id="game-screen" class="screen" style="display: none;">
+        
+        <!-- LEFT: GAME BOARD -->
+        <div id="table-area">
+            
+            <!-- Opponents around the top edge of the table -->
+            <div id="opponents-grid">
+                <!-- Dynamically injected opponent zones go here -->
+            </div>
+
+            <!-- Center Table: Deck, Discard, Events -->
+            <div id="center-table">
+                <div class="deck-zone">
+                    <div class="card back">DECK<br><span id="deck-count">0</span></div>
                 </div>
-                <p id="lobby-status" style="margin-top: 15px; color: var(--neon-pink);"></p>
+                <div class="discard-zone">
+                    <div id="top-discard-card" class="card empty">Discard<br>Pile</div>
+                </div>
+                <div class="event-zone">
+                    <h3>Active Event</h3>
+                    <p id="active-event-display">None</p>
+                </div>
+            </div>
+
+            <!-- Local Player at the bottom -->
+            <div id="local-player-zone">
+                <div class="local-stats">
+                    <h2>You</h2>
+                    <p class="health-badge">HP: <span id="my-hp">10</span> / 10</p>
+                    <div id="my-active-board" class="board-cards"></div>
+                </div>
+
+                <div class="action-bar">
+                    <button id="btn-play" class="action-btn play">Play Selected</button>
+                    <button id="btn-discard" class="action-btn trash">Discard</button>
+                    <button id="btn-fire-gun" class="action-btn gun">Fire Gun</button>
+                </div>
+
+                <!-- My Hand -->
+                <ul id="hand-cards-list">
+                    <!-- Cards dynamically injected here -->
+                </ul>
             </div>
         </div>
-    </div>
 
-    <!-- Main Game UI (Hidden until joined) -->
-    <div class="main-layout" id="main-game-ui" style="display: none;">
-        <header class="glass-panel">
-            <h1 class="neon-title-small">Integral Derived: Sector <span id="display-room-code"></span></h1>
-            <div id="game-status">
-                <p>Current Turn: <span id="current-player-display" class="highlight">Waiting...</span></p>
-                <p>Active Event: <span id="active-event-display" class="highlight">None</span></p>
+        <!-- RIGHT: SIDEBAR (Log & Chat) -->
+        <div id="sidebar">
+            <div class="panel">
+                <div class="panel-header">Game Log</div>
+                <ul id="log-messages"></ul>
             </div>
-            <button id="btn-start-game" class="neon-btn" style="display: none; padding: 10px; font-size: 0.8rem;">Start Game</button>
-        </header>
-
-        <div class="content-wrapper">
-            <main id="game-container">
-                <section id="opponents-grid"></section>
-
-                <section id="center-board" class="glass-panel">
-                    <div id="deck-zone" class="deck space-card">
-                        <p>Main Deck</p>
-                        <span id="deck-count">113</span>
-                    </div>
-                    <div id="event-deck-zone" class="deck event-deck space-card">
-                        <p>Events</p>
-                        <span>20</span>
-                    </div>
-                    <div id="discard-zone" class="deck empty-slot">
-                        <p>Discard</p>
-                        <div id="top-discard-card"></div>
-                    </div>
-                </section>
-
-                <section id="local-player-zone" class="glass-panel">
-                    <div class="local-stats">
-                        <h3 id="my-name-display">Player (You)</h3>
-                        <p class="hp-text">HP: <span id="my-hp">10</span> / 10</p>
-                        <div class="active-board-cards" id="my-active-board"></div>
-                    </div>
-                    
-                    <div id="my-hand">
-                        <ul id="hand-cards-list"></ul>
-                    </div>
-
-                    <div id="game-controls">
-                        <button id="btn-play" class="action-btn">Play Card</button>
-                        <button id="btn-discard" class="action-btn">Discard Card</button>
-                        <button id="btn-draw" class="action-btn">Draw Card</button>
-                    </div>
-                </section>
-            </main>
-
-            <aside id="sidebar">
-                <section id="action-log" class="glass-panel">
-                    <h2>Ship Log</h2>
-                    <ul id="log-messages"></ul>
-                </section>
-
-                <section id="chat-system" class="glass-panel flex-col">
-                    <h2>Comms</h2>
-                    <div id="chat-history"></div>
-                    <form id="chat-form">
-                        <input type="text" id="chat-input" placeholder="Broadcast message..." autocomplete="off" required>
-                        <button type="submit" id="btn-send-chat">Send</button>
-                    </form>
-                </section>
-            </aside>
+            
+            <div class="panel chat-panel">
+                <div class="panel-header">Chat</div>
+                <div id="chat-history"></div>
+                <form id="chat-form">
+                    <input type="text" id="chat-input" placeholder="Trash talk here..." autocomplete="off">
+                    <button type="submit" id="btn-send-chat">Send</button>
+                </form>
+            </div>
         </div>
+
     </div>
 
-    <!-- PeerJS for Multiplayer -->
-    <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
+    <!-- Fallback script link (Ensure your script.js has logic for the new Create button if needed) -->
     <script src="script.js"></script>
+    <script>
+        // Minor UI patch to handle the two lobby buttons bridging to your existing JS
+        document.getElementById('btn-create-room').addEventListener('click', () => {
+            document.getElementById('btn-join-room').click();
+        });
+        // Make the game screen visible once lobby goes away
+        const observer = new MutationObserver((mutations) => {
+            mutations.forEach((mutation) => {
+                if (document.getElementById('lobby-screen').style.display === 'none') {
+                    document.getElementById('game-screen').style.display = 'flex';
+                }
+            });
+        });
+        observer.observe(document.getElementById('lobby-screen'), { attributes: true, attributeFilter: ['style'] });
+    </script>
 </body>
 </html>
-    
