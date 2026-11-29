@@ -32,7 +32,15 @@ const handCardsList = document.getElementById('hand-cards-list');
 const btnPlay = document.getElementById('btn-play');
 const btnDiscard = document.getElementById('btn-discard');
 
-// Create Pass Turn button dynamically if not in HTML, or hook it up
+const tableArea = document.getElementById('table-area');
+let targetPromptBanner = document.getElementById('target-prompt-banner');
+if (!targetPromptBanner && tableArea) {
+    targetPromptBanner = document.createElement('div');
+    targetPromptBanner.id = 'target-prompt-banner';
+    targetPromptBanner.style.cssText = 'position:absolute; top:15px; left:50%; transform:translateX(-50%); color:yellow; font-family:Orbitron,sans-serif; font-size:1.2rem; font-weight:bold; text-shadow:0 0 10px yellow; z-index:100; display:none; background:rgba(0,0,0,0.8); padding:8px 20px; border-radius:20px; border:1px solid yellow;';
+    tableArea.appendChild(targetPromptBanner);
+}
+
 const actionBar = document.querySelector('.action-bar');
 let btnPass = document.getElementById('btn-pass');
 if (!btnPass && actionBar) {
@@ -46,9 +54,11 @@ if (!btnPass && actionBar) {
 const cardDatabase = [
     { id: 'item_gun', name: 'Gun', type: 'Item', text: 'Stays in hand. Discards a Bullet in front of you & deals 4 DMG to a chosen player.' },
     { id: 'item_bullet', name: 'Bullet', type: 'Item', text: 'Take another turn (draw & play). Can shoot with Gun for 4 DMG.' },
+    { id: 'item_50bmg', name: '.50 BMG', type: 'Item', text: 'Discard a card in front of another player OR pull all active placed bullets in front of you.' },
     { id: 'item_potato', name: 'Potato', type: 'Item', text: 'Place. After 3 turns, heal 5 HP.' },
     { id: 'item_benzene', name: 'Benzene', type: 'Reaction', text: 'Discard when taking damage to heal 1 HP.' },
     { id: 'item_armor', name: 'Armor Class', type: 'Item', text: 'Place. Negates damage of 2 or less. (2 uses).' },
+    { id: 'rx_reflection', name: 'Reflection Sword', type: 'Reaction', text: 'Reflects incoming damage for 2 HP back at attacker & you take 0.' },
     { id: 'act_line', name: 'The Line', type: 'Action', text: 'Deal 1 damage to EVERY player.' },
     { id: 'act_stage', name: 'Break the Stage', type: 'Action', text: 'Deals 2 DMG to left and right players (4 DMG if 2 players).' },
     { id: 'act_67', name: '67', type: 'Action', text: 'Target HP becomes 6. Your HP becomes 7.' },
@@ -56,17 +66,20 @@ const cardDatabase = [
     { id: 'act_compass', name: 'The Lost Compass', type: 'Action', text: 'Shuffle all placed cards.' },
     { id: 'act_hcl', name: 'HCl', type: 'Action', text: 'Place in front of target. Deal 3 DMG at end of their turn.' },
     { id: 'act_naoh', name: 'NaOH', type: 'Action', text: 'Place in front of target. Deal 3 DMG at end of their turn.' },
-    { id: 'act_jeremiah', name: 'Jeremiah', type: 'Action', text: 'Revive dead player, draw 2. Takes turn after owner.' },
+    { id: 'act_jeremiah', name: 'Jeremiah', type: 'Action', text: 'Revive dead player with 0 HP (Loyal to owner, will not attack owner).' },
     { id: 'act_dumpster', name: 'Dumpster Dive', type: 'Action', text: 'Take a card from top 10 of discard pile.' },
     { id: 'act_domain_exp', name: 'Domain Expansion', type: 'Action', text: 'Passive hand: If held when you die, revive with 5 HP & draw 2.' },
     { id: 'act_range_exp', name: 'Range Expansion', type: 'Action', text: 'Passive hand: If held when you die, everyone else takes 2 DMG.' },
-    { id: 'act_martyrdom', name: 'Martyrdom', type: 'Action', text: 'If you lose to someone, the attacker takes damage as well.' },
+    { id: 'act_martyrdom', name: 'Martyrdom', type: 'Trap', text: 'Place in front of target. If they die, their killer dies as well.' },
     { id: 'act_heist', name: 'Ultimate Taank Table Heist', type: 'Action', text: 'Steal all cards in front of another player.' },
     { id: 'item_memosprite', name: 'Memosprite', type: 'Item', text: '3 HP mini-bot companion that randomly plays actions.' },
     { id: 'act_reality_check', name: 'Reality Check', type: 'Action', text: 'Deletes all DE, RE, Memosprite, and Monodrama cards everywhere.' },
     { id: 'act_gofish', name: 'Go Fish', type: 'Action', text: 'Type a card name. If another player has it, steal it.' },
     { id: 'act_dis_one', name: 'Card (Dis +1)', type: 'Action', text: 'Discard a card from someone\'s hand.' },
     { id: 'item_mace', name: 'Mace', type: 'Item', text: 'If you have more cards than target, deal 4 DMG & discard down.' },
+    { id: 'chal_procrastinate', name: 'Procrastination', type: 'Challenge', text: 'Challenge: Do annotations? (Yes/No). Wrong = 3 HP DMG.' },
+    { id: 'chal_orchestra', name: 'Orchestra Private Lesson', type: 'Challenge', text: 'Challenge: Practice scales? (Yes/No). Wrong = 3 HP DMG.' },
+    { id: 'item_gen_luck', name: 'Generational Luck', type: 'Item', text: 'Place in front of you: Immune to Challenge cards.' },
     { id: 'act_johnny', name: 'Johnny', type: 'Action', text: 'Target takes 1 damage per turn for 4 turns.' },
     { id: 'act_mult', name: '2x MULT', type: 'Action', text: 'Target takes double damage for 1 turn.' },
     { id: 'act_icbm', name: 'ICBM', type: 'Action', text: 'Play ANYTIME. Deal 5 damage to target. Discard whole hand.' },
@@ -109,7 +122,11 @@ let isMyTurn = false;
 let selectedCardIndex = null;
 let activeEvent = null;
 let botTurnInProgress = false;
-let turnSerial = 0, lastDrawTurn = -1, hostDrawSerial = -1;
+
+let isWaitingForTarget = false;
+let pendingCardToPlay = null;
+let targetTimer = null;
+let targetSecondsLeft = 20;
 
 function sanitizeHTML(str) {
     return str.replace(/[&<>'"]/g, 
@@ -119,7 +136,6 @@ function sanitizeHTML(str) {
 
 btnGotoHost.addEventListener('click', () => {
     if (!playerNameInput.value.trim()) return alert("Enter player name.");
-    if (/^bot/i.test(playerNameInput.value.trim())) return alert("Names beginning with Bot are reserved.");
     currentPlayerName = sanitizeHTML(playerNameInput.value.trim());
     viewInit.style.display = 'none';
     viewHost.style.display = 'block';
@@ -127,7 +143,6 @@ btnGotoHost.addEventListener('click', () => {
 
 btnGotoJoin.addEventListener('click', () => {
     if (!playerNameInput.value.trim()) return alert("Enter player name.");
-    if (/^bot/i.test(playerNameInput.value.trim())) return alert("Names beginning with Bot are reserved.");
     currentPlayerName = sanitizeHTML(playerNameInput.value.trim());
     viewInit.style.display = 'none';
     viewJoin.style.display = 'block';
@@ -135,7 +150,6 @@ btnGotoJoin.addEventListener('click', () => {
 
 btnPlayBots.addEventListener('click', () => {
     if (!playerNameInput.value.trim()) return alert("Enter player name.");
-    if (/^bot/i.test(playerNameInput.value.trim())) return alert("Names beginning with Bot are reserved.");
     currentPlayerName = sanitizeHTML(playerNameInput.value.trim());
     isSinglePlayer = true;
     isHost = true;
@@ -154,130 +168,80 @@ btnPlayBots.addEventListener('click', () => {
     addSystemLog("Solo mode vs AI Bots initialized!");
 });
 
-const connectionStatus = document.getElementById('connection-status');
-let attempt = 0, connectionTimer, gameStarted = false, endingGame = false;
-const peerNames = new Map();
-function status(message, error = false) {
-    connectionStatus.textContent = message;
-    connectionStatus.style.display = message ? 'block' : 'none';
-    connectionStatus.style.color = error ? '#ff6688' : 'var(--neon-green)';
-}
-function resetButtons() {
-    btnCreateRoom.innerText = 'Create Lobby'; btnCreateRoom.disabled = false;
-    btnJoinRoom.innerText = 'Connect'; btnJoinRoom.disabled = false;
-}
-function cleanupNetwork() {
-    attempt++; clearTimeout(connectionTimer);
-    const old = peer; peer = undefined; hostConnection = null; clientConnections = []; peerNames.clear();
-    if (old && !old.destroyed) old.destroy();
-    gameStarted = false; endingGame = false; resetButtons();
-}
-function failNetwork(message, role) {
-    cleanupNetwork(); isHost = false; isMyTurn = false; players = [];
-    gameScreen.style.display = 'none'; lobbyScreen.style.display = 'flex';
-    viewInit.style.display = 'none'; viewWaiting.style.display = 'none';
-    viewHost.style.display = role === 'host' ? 'block' : 'none';
-    viewJoin.style.display = role === 'join' ? 'block' : 'none';
-    status(message, true);
-}
-function describeError(err) {
-    switch (err?.type) {
-        case 'peer-unavailable': return 'Room not found or host disconnected. Check the code and make sure the host created the lobby.';
-        case 'unavailable-id': return 'Room code already in use. Try another code.';
-        case 'invalid-id': return 'Use 1–10 letters, numbers or hyphens.';
-        case 'library': return err.message;
-        case 'room-full': return 'This room is full or already connected.';
-        default: return `Connection failed (${err?.type || 'network'}). ${err?.message || 'Check your internet connection and retry.'}`;
-    }
-}
-function showWaiting(room, host) {
-    clearTimeout(connectionTimer); resetButtons();
-    viewHost.style.display = 'none'; viewJoin.style.display = 'none'; viewWaiting.style.display = 'block';
-    lobbyTitle.innerText = `Room: ${room}`;
-    btnStartGame.style.display = host ? 'block' : 'none';
-    lobbyWaitingMsg.style.display = host ? 'none' : 'block';
-    updateLobbyList(); status(host ? 'Room created. Share the code with your friends.' : 'Connected to host.');
-}
 btnsBack.forEach(btn => btn.addEventListener('click', () => {
-    cleanupNetwork(); status(''); viewHost.style.display = 'none'; viewJoin.style.display = 'none'; viewInit.style.display = 'block';
+    viewHost.style.display = 'none';
+    viewJoin.style.display = 'none';
+    viewInit.style.display = 'block';
 }));
-function removeGuest(conn) {
-    const name = peerNames.get(conn); peerNames.delete(conn); clientConnections = clientConnections.filter(c => c !== conn);
-    if (!name || endingGame) return;
-    if (!gameStarted) { players = players.filter(p => p.name !== name); broadcast({type:'LOBBY_UPDATE', players}); }
-    else failNetwork(`${name} disconnected. Start a new room to play again.`, 'host');
-}
-async function connectRoom(role) {
-    const host = role === 'host';
-    const room = (host ? hostRoomCodeInput : joinRoomCodeInput).value.trim().toUpperCase();
-    if (!/^[A-Z0-9-]{1,10}$/.test(room)) { status('Use a room code with 1–10 letters, numbers or hyphens.', true); return; }
-    cleanupNetwork(); const token = attempt; const valid = () => attempt === token;
-    const fail = message => {if (valid()) failNetwork(message, role);};
-    currentRoomCode = `IDGAME-${room}`; isHost = host; isSinglePlayer = false;
-    const button = host ? btnCreateRoom : btnJoinRoom;
-    button.innerText = host ? 'Creating...' : 'Connecting...'; button.disabled = true;
-    status('Connecting to multiplayer service...');
-    connectionTimer = setTimeout(() => fail('Connection timed out. Check the code and network. If using GitHub Pages, try the relay-hosted version.'), 25000);
-    try {
-        const candidate = await window.createGamePeer(host ? currentRoomCode : undefined);
-        if (!valid()) {candidate.destroy(); return;}
-        peer = candidate;
-        candidate.on('error', err => {if (valid()) fail(describeError(err));});
-        candidate.on('disconnected', () => fail('Multiplayer service disconnected. Please reconnect.'));
-        candidate.on('close', () => fail('Multiplayer session closed. Please reconnect.'));
-        if (host) candidate.on('connection', conn => {
-            if (!valid()) {conn.close(); return;}
+
+btnCreateRoom.addEventListener('click', () => {
+    const room = sanitizeHTML(hostRoomCodeInput.value.trim().toUpperCase());
+    if (!room) return alert("Enter room code.");
+    currentRoomCode = `IDGAME-${room}`;
+    btnCreateRoom.innerText = "Creating...";
+    btnCreateRoom.disabled = true;
+
+    peer = new Peer(currentRoomCode);
+    peer.on('open', () => {
+        isHost = true;
+        players = [createPlayer(currentPlayerName)];
+        viewHost.style.display = 'none';
+        viewWaiting.style.display = 'block';
+        lobbyTitle.innerText = `Room: ${room}`;
+        btnStartGame.style.display = 'block';
+        updateLobbyList();
+
+        peer.on('connection', (conn) => {
             clientConnections.push(conn);
-            const joinTimer = setTimeout(() => {if (!peerNames.has(conn)) {conn.close(); removeGuest(conn);}}, 15000);
-            conn.on('data', data => {
-                if (!valid()) return;
-                if (data?.type === 'JOIN') {
-                    if (peerNames.has(conn)) return;
-                    const name = typeof data.name === 'string' ? data.name.trim() : '';
-                    const reason = gameStarted ? 'Game has already started.' : !name || name.length > 100 || /[<>]/.test(name) ? 'Enter a valid player name.' : /^Bot/i.test(name) ? 'Names beginning with Bot are reserved.' : players.some(p => p.name.toLowerCase() === name.toLowerCase()) ? 'That player name is already taken.' : players.length >= 6 ? 'Room is full.' : '';
-                    if (reason) {conn.send({type:'JOIN_REJECT',reason}); clearTimeout(joinTimer); setTimeout(()=>{conn.close();removeGuest(conn);}, 1000); return;}
-                    clearTimeout(joinTimer); peerNames.set(conn,name); players.push(createPlayer(name));
-                    conn.send({type:'JOIN_ACCEPT',players}); broadcast({type:'LOBBY_UPDATE',players}); return;
-                }
-                const name = peerNames.get(conn);
-                if (!name || !gameStarted || !['DRAW_REQUEST','PLAY_CARD','DISCARD_CARD','PASS_TURN','CHAT'].includes(data?.type)) return;
-                handleIncomingData({...data,name},conn);
-            });
-            const ended = () => {clearTimeout(joinTimer); if (valid()) removeGuest(conn);};
-            conn.on('close', ended); conn.on('error', ended);
+            conn.on('open', () => conn.on('data', (data) => handleIncomingData(data, conn)));
         });
-        candidate.on('open', () => {
-            if (!valid()) return;
-            if (host) {players = [createPlayer(currentPlayerName)]; showWaiting(room,true);}
-            else {
-                status('Room lookup started. Opening connection to host...');
-                const conn = candidate.connect(currentRoomCode, {reliable:true}); hostConnection = conn;
-                conn.on('data', data => {
-                    if (!valid()) return;
-                    if (data?.type === 'JOIN_REJECT') {fail(data.reason || 'Host rejected the connection.'); return;}
-                    if (data?.type === 'JOIN_ACCEPT') {players = data.players; showWaiting(room,false); return;}
-                    if (['LOBBY_UPDATE','START_GAME','RETURN_LOBBY','SYNC_STATE','RECEIVE_CARD','TRIGGER_SHAKE','SYSTEM_LOG','CHAT'].includes(data?.type)) handleIncomingData(data);
-                });
-                conn.on('open', () => {if (valid()) {status('Connected to host. Waiting for lobby confirmation...'); conn.send({type:'JOIN',name:currentPlayerName});}});
-                conn.on('error', err => fail(describeError(err)));
-                conn.on('close', () => fail('Host disconnected. Check that the room is still open.'));
-            }
+    });
+    peer.on('error', () => {
+        alert("Room code taken.");
+        btnCreateRoom.innerText = "Create Lobby";
+        btnCreateRoom.disabled = false;
+    });
+});
+
+btnJoinRoom.addEventListener('click', () => {
+    const room = sanitizeHTML(joinRoomCodeInput.value.trim().toUpperCase());
+    if (!room) return alert("Enter room code.");
+    currentRoomCode = `IDGAME-${room}`;
+    btnJoinRoom.innerText = "Connecting...";
+    btnJoinRoom.disabled = true;
+
+    peer = new Peer();
+    peer.on('open', () => {
+        isHost = false;
+        hostConnection = peer.connect(currentRoomCode);
+        hostConnection.on('open', () => {
+            viewJoin.style.display = 'none';
+            viewWaiting.style.display = 'block';
+            lobbyTitle.innerText = `Room: ${room}`;
+            lobbyWaitingMsg.style.display = 'block';
+            hostConnection.send({ type: 'JOIN', name: currentPlayerName });
         });
-    } catch (err) {fail(describeError(err));}
-}
-document.getElementById('btn-leave-room').addEventListener('click', () => {cleanupNetwork(); isHost = false; players = []; status(''); viewWaiting.style.display = 'none'; viewInit.style.display = 'block';});
-btnCreateRoom.addEventListener('click', () => connectRoom('host'));
-btnJoinRoom.addEventListener('click', () => connectRoom('join'));
+        hostConnection.on('data', (data) => handleIncomingData(data));
+        hostConnection.on('error', () => {
+            alert("Connection failed.");
+            btnJoinRoom.innerText = "Connect";
+            btnJoinRoom.disabled = false;
+        });
+    });
+});
+
 btnStartGame.addEventListener('click', () => {
-    if (!isHost || gameStarted || players.length < 2) return;
-    gameStarted = true; broadcast({type:'START_GAME'}); launchGameUI(); initializeGameHost();
+    if (!isHost) return;
+    initializeGameHost();
+    broadcast({ type: 'START_GAME' });
+    launchGameUI();
 });
 
 function createPlayer(name) {
     return { 
         name: name, hp: 10, handSize: 0, activeCards: [], isSkipped: false, 
         cardsPlayedThisTurn: 0, delayedAttacks: [], delayedChemicals: [], 
-        isRevivedJeremiah: false, extraTurnPending: false, hasMartyrdom: false,
+        isRevivedJeremiah: false, ownerName: null, extraTurnPending: false, hasMartyrdom: false,
         memospriteHp: 0,
         status: { armor: 0, doubleDmg: false, johnny: 0, potato: 0 }
     };
@@ -285,8 +249,6 @@ function createPlayer(name) {
 
 function updateLobbyList() {
     lobbyPlayersList.innerHTML = players.map(p => `<li>${p.name}</li>`).join('');
-    btnStartGame.disabled = players.length < 2;
-    btnStartGame.innerText = players.length < 2 ? 'WAITING FOR ANOTHER PLAYER' : 'LAUNCH MISSION';
 }
 
 function launchGameUI() {
@@ -295,7 +257,6 @@ function launchGameUI() {
 }
 
 function returnToLobby() {
-    cleanupNetwork(); status(''); isMyTurn = false; turnIndex = 0;
     gameScreen.style.display = "none";
     lobbyScreen.style.display = "flex";
     viewWaiting.style.display = 'none';
@@ -312,26 +273,19 @@ function broadcast(data) {
     if (isSinglePlayer) {
         handleIncomingData(data);
     } else if (isHost) {
-        if (data.type === 'RETURN_LOBBY') endingGame = true;
-        clientConnections.forEach(conn => {if (conn.open && peerNames.has(conn) && (data.type !== 'RECEIVE_CARD' || data.target === peerNames.get(conn))) conn.send(data);});
-        if (data.type === 'RETURN_LOBBY') {
-            const current = attempt;
-            // Let queued relay messages / PeerJS data-channel messages leave before closing.
-            if (peer?.queue) peer.queue.finally(() => {if (attempt === current) handleIncomingData(data);});
-            else setTimeout(() => {if (attempt === current) handleIncomingData(data);}, 250);
-        } else handleIncomingData(data);
+        clientConnections.forEach(conn => conn.send(data));
+        handleIncomingData(data); 
     } else if (hostConnection) {
         hostConnection.send(data);
     }
 }
 
 function initializeGameHost() {
-    mainDeck = []; localHand = []; turnIndex = 0; isMyTurn = false; activeEvent = null; selectedCardIndex = null;
-    gameStarted = true; lastDrawTurn = -1; hostDrawSerial = -1; turnSerial = 0;
     const addCards = (id, count) => { for(let i=0; i<count; i++) mainDeck.push(cardDatabase.find(c => c.id === id)); };
     
     addCards('item_gun', 3);
     addCards('item_bullet', 5);
+    addCards('item_50bmg', 2);
     addCards('item_benzene', 2);
     addCards('act_hcl', 3);
     addCards('act_naoh', 3);
@@ -347,9 +301,13 @@ function initializeGameHost() {
     addCards('act_dis_one', 2);
     addCards('item_mace', 2);
     addCards('act_stage', 3);
+    addCards('rx_reflection', 2);
+    addCards('chal_procrastinate', 2);
+    addCards('chal_orchestra', 2);
+    addCards('item_gen_luck', 2);
 
     cardDatabase.forEach(c => { 
-        if (!['item_gun','item_bullet','item_benzene','act_hcl','act_naoh','act_jeremiah','act_dumpster','act_domain_exp','act_range_exp','act_martyrdom','act_heist','item_memosprite','act_reality_check','act_gofish','act_dis_one','item_mace','act_stage'].includes(c.id)) {
+        if (!['item_gun','item_bullet','item_50bmg','item_benzene','act_hcl','act_naoh','act_jeremiah','act_dumpster','act_domain_exp','act_range_exp','act_martyrdom','act_heist','item_memosprite','act_reality_check','act_gofish','act_dis_one','item_mace','act_stage','rx_reflection','chal_procrastinate','chal_orchestra','item_gen_luck'].includes(c.id)) {
             addCards(c.id, 1); 
         }
     });
@@ -364,6 +322,7 @@ function initializeGameHost() {
         p.activeCards = [];
         p.delayedChemicals = [];
         p.isRevivedJeremiah = false;
+        p.ownerName = null;
         p.extraTurnPending = false;
         p.hasMartyrdom = false;
         p.memospriteHp = 0;
@@ -376,7 +335,6 @@ function initializeGameHost() {
             renderLocalHand();
         } else {
             p.handSize = 2;
-            for (let i = 0; i < 2; i++) broadcast({type:'RECEIVE_CARD',card:mainDeck.pop(),target:p.name});
         }
     });
 
@@ -415,7 +373,6 @@ function syncState() {
         players: players, 
         deckCount: mainDeck.length, 
         turnIndex: turnIndex,
-        turnSerial: turnSerial,
         activeEvent: activeEvent ? activeEvent.name : "None"
     });
 }
@@ -464,16 +421,36 @@ function checkEliminations(attacker = null) {
     const activePlayers = players.filter(p => p.hp > 0 && !p.isRevivedJeremiah);
     if (activePlayers.length === 1) {
         addSystemLog(`🏆 MISSION ACCOMPLISHED! ${activePlayers[0].name} wins the game!`);
-        const current = attempt;
         setTimeout(() => {
-            if (attempt === current && gameStarted && !endingGame) broadcast({ type: 'RETURN_LOBBY' });
+            broadcast({ type: 'RETURN_LOBBY' });
         }, 4000);
     }
 }
 
 function dealDamage(target, amount, source) {
     if (!target || target.hp <= 0) return;
+
+    // Jeremiah loyalty check: Jeremiah has 0 HP and is loyal to owner, cannot attack owner
+    if (target.isRevivedJeremiah && source && source.name === target.ownerName) {
+        addSystemLog(`🛡️ Jeremiah is loyal to ${target.ownerName} and refuses to take damage from them!`);
+        return;
+    }
+
     let finalDmg = amount;
+
+    let targetHand = (target.name === currentPlayerName) ? localHand : (isSinglePlayer && botHands[target.name] ? botHands[target.name] : []);
+    let reflectionIdx = targetHand.findIndex(c => c.id === 'rx_reflection');
+    if (reflectionIdx > -1) {
+        targetHand.splice(reflectionIdx, 1);
+        if (target.name === currentPlayerName) renderLocalHand();
+        else target.handSize--;
+        addSystemLog(`🛡️ ${target.name} used Reflection Sword! Reflected 2 damage back at ${source ? source.name : 'attacker'} and took 0!`);
+        if (source) {
+            dealDamage(source, 2, null);
+        }
+        return;
+    }
+
     const isBreach = source && source.activeCards.includes('rx_breach');
     
     if (target.status.doubleDmg || target.activeCards.includes('curse_berserk')) finalDmg *= 2;
@@ -500,9 +477,9 @@ function dealDamage(target, amount, source) {
 function processCardEffect(p, cardId, targetName, extraParam = null) {
     const target = targetName ? players.find(x => x.name === targetName) : (players.find(x => x.name !== p.name && x.hp > 0) || p);
     const cardData = cardDatabase.find(c => c.id === cardId);
-    if (cardData && !['act_dumpster','act_gofish','act_dis_one','item_gun'].includes(cardId)) discardPile.push(cardData);
+    if (cardData && !['act_dumpster','act_gofish','act_dis_one','item_gun','rx_reflection','item_50bmg','chal_procrastinate','chal_orchestra'].includes(cardId)) discardPile.push(cardData);
 
-    if (['Item', 'Curse', 'Trap'].includes(cardData?.type) && cardId !== 'rx_breach' && cardId !== 'item_memosprite' && cardId !== 'item_mace' && cardId !== 'item_gun') {
+    if (['Item', 'Curse', 'Trap'].includes(cardData?.type) && cardId !== 'rx_breach' && cardId !== 'item_memosprite' && cardId !== 'item_mace' && cardId !== 'item_gun' && cardId !== 'rx_reflection' && cardId !== 'item_50bmg' && cardId !== 'act_martyrdom' && cardId !== 'item_gen_luck') {
         p.activeCards.push(cardId);
     }
     if (cardId === 'rx_breach') p.activeCards.push(cardId);
@@ -526,6 +503,51 @@ function processCardEffect(p, cardId, targetName, extraParam = null) {
                 p.extraTurnPending = true;
                 drawCardForHostPlayer(p.name, 1);
             }
+            break;
+        case 'item_50bmg':
+            let choice = extraParam || prompt("Choose .50 BMG effect: type '1' to discard a card in front of another player, or '2' to pull all active placed bullets in front of you:");
+            if (choice === '1' || choice?.toLowerCase().includes('discard')) {
+                if (target && target.activeCards.length > 0) {
+                    let removedCardId = target.activeCards.pop();
+                    discardPile.push(cardDatabase.find(c => c.id === removedCardId));
+                    addSystemLog(`💥 .50 BMG: ${p.name} destroyed a card in front of ${target.name}!`);
+                } else {
+                    addSystemLog(`${p.name} played .50 BMG to discard a card, but target had none!`);
+                }
+            } else {
+                let pulledCount = 0;
+                players.forEach(pl => {
+                    let bullets = pl.activeCards.filter(c => c === 'item_bullet');
+                    pl.activeCards = pl.activeCards.filter(c => c !== 'item_bullet');
+                    pulledCount += bullets.length;
+                    for(let i=0; i<bullets.length; i++) p.activeCards.push('item_bullet');
+                });
+                addSystemLog(`🎯 .50 BMG: ${p.name} pulled ${pulledCount} active placed bullets in front of them!`);
+            }
+            break;
+        case 'chal_procrastinate':
+        case 'chal_orchestra':
+            if (target) {
+                // Check if target has Generational Luck active in front of them
+                if (target.activeCards.includes('item_gen_luck')) {
+                    addSystemLog(`🍀 Generational Luck: ${target.name} is immune to Challenge cards!`);
+                    break;
+                }
+                let ans = extraParam || prompt(`${target.name}, Challenge (${cardData.name}): Answer 'yes' or 'no':`)?.toLowerCase();
+                if (ans !== 'yes') {
+                    addSystemLog(`❌ ${target.name} failed the Challenge (${cardData.name}) and takes 3 HP damage!`);
+                    dealDamage(target, 3, p);
+                } else {
+                    addSystemLog(`✅ ${target.name} passed the Challenge (${cardData.name})!`);
+                }
+            }
+            break;
+        case 'item_gen_luck':
+            p.activeCards.push('item_gen_luck');
+            addSystemLog(`🍀 ${p.name} placed Generational Luck in front of them! Immune to Challenges.`);
+            break;
+        case 'rx_reflection':
+            addSystemLog(`${p.name} readied a Reflection Sword in hand.`);
             break;
         case 'act_stage':
             let pIndex = players.findIndex(x => x.name === p.name);
@@ -575,17 +597,21 @@ function processCardEffect(p, cardId, targetName, extraParam = null) {
             break;
         case 'act_jeremiah':
             if (target && target.hp <= 0) {
-                target.hp = 5; 
+                target.hp = 0; // Jeremiah has 0 HP
                 target.isRevivedJeremiah = true;
-                addSystemLog(`✨ Jeremiah played by ${p.name}! ${target.name} revived with 5 HP & draws 2!`);
+                target.ownerName = p.name; // Loyal to owner
+                addSystemLog(`✨ Jeremiah played by ${p.name}! ${target.name} revived with 0 HP (Loyal to ${p.name}, draws 2)!`);
                 drawCardForHostPlayer(target.name, 2);
             } else {
                 addSystemLog(`${p.name} played Jeremiah, but target was not dead! Wasted.`);
             }
             break;
         case 'act_martyrdom':
-            p.hasMartyrdom = true;
-            addSystemLog(`⚠️ ${p.name} activated Martyrdom! If they die, their killer dies too.`);
+            if (target) {
+                target.hasMartyrdom = true;
+                target.activeCards.push('act_martyrdom');
+                addSystemLog(`⚠️ ${p.name} placed Martyrdom in front of ${target.name}! If they die, their killer dies too.`);
+            }
             break;
         case 'act_heist':
             if (target && target.activeCards.length > 0) {
@@ -717,21 +743,23 @@ function runBotTurn(bot) {
 }
 
 function handleIncomingData(data, senderConn) {
+    if (data.type === 'JOIN' && isHost) {
+        players.push(createPlayer(data.name));
+        broadcast({ type: 'LOBBY_UPDATE', players: players });
+    }
     if (data.type === 'LOBBY_UPDATE') {
         players = data.players;
         updateLobbyList();
     }
     if (data.type === 'START_GAME' && !isHost) {
-        gameStarted = true; localHand = []; isMyTurn = false; lastDrawTurn = -1; selectedCardIndex = null; renderLocalHand(); launchGameUI();
+        launchGameUI();
     }
     if (data.type === 'RETURN_LOBBY') {
         returnToLobby();
     }
     
     if (data.type === 'SYNC_STATE') {
-        if (!gameStarted || endingGame) return;
-        if (!isHost) {players = data.players; turnIndex = data.turnIndex; turnSerial = data.turnSerial;}
-        if (lastDrawTurn !== turnSerial) isMyTurn = false;
+        players = data.players;
         document.getElementById('deck-count').innerText = data.deckCount;
         if(document.getElementById('active-event-display')) document.getElementById('active-event-display').innerText = data.activeEvent;
         
@@ -739,6 +767,7 @@ function handleIncomingData(data, senderConn) {
         updateLocalStats();
         
         const currentTurnPlayer = players[turnIndex];
+        // Jeremiah takes turn right after owner
         if (currentTurnPlayer && currentTurnPlayer.hp <= 0 && !currentTurnPlayer.isRevivedJeremiah) {
             if (isHost) advanceTurn();
             return;
@@ -755,8 +784,7 @@ function handleIncomingData(data, senderConn) {
     }
 
     if (data.type === 'DRAW_REQUEST' && isHost) {
-        if (players[turnIndex]?.name !== data.name || data.turnSerial !== turnSerial || hostDrawSerial === turnSerial) return;
-        hostDrawSerial = turnSerial; drawCardForHostPlayer(data.name, 1);
+        drawCardForHostPlayer(data.name, 1);
     }
 
     if (data.type === 'RECEIVE_CARD') {
@@ -771,9 +799,8 @@ function handleIncomingData(data, senderConn) {
         if (!p || (p.hp <= 0 && !p.isRevivedJeremiah)) return;
 
         const currentTurnPlayer = players[turnIndex];
-        if (!cardDatabase.some(c => c.id === data.cardId) || (data.cardId !== 'act_icbm' && (currentTurnPlayer.name !== p.name || data.turnSerial !== turnSerial))) return;
+        if (data.cardId !== 'act_icbm' && currentTurnPlayer.name !== p.name) return;
 
-        data.cardName = cardDatabase.find(c=>c.id===data.cardId).name;
         p.handSize--;
         addSystemLog(`${data.name} played ${data.cardName}`);
         document.getElementById('top-discard-card').innerHTML = `<h4>${data.cardName}</h4>`;
@@ -784,7 +811,11 @@ function handleIncomingData(data, senderConn) {
             if (p.extraTurnPending) {
                 p.extraTurnPending = false;
                 addSystemLog(`${p.name} takes their extra turn!`);
-                turnSerial++; hostDrawSerial = turnSerial; syncState();
+                if (p.name === currentPlayerName) {
+                    startMyTurn();
+                } else if (isHost && p.name.startsWith("Bot")) {
+                    runBotTurn(p);
+                }
             } else {
                 advanceTurn();
             }
@@ -793,7 +824,7 @@ function handleIncomingData(data, senderConn) {
 
     if (data.type === 'DISCARD_CARD' && isHost) {
         const p = players.find(x => x.name === data.name);
-        if (p && (p.hp > 0 || p.isRevivedJeremiah) && players[turnIndex]?.name === p.name && data.turnSerial === turnSerial) {
+        if (p && (p.hp > 0 || p.isRevivedJeremiah)) {
             p.handSize--;
             syncState();
             advanceTurn();
@@ -802,7 +833,7 @@ function handleIncomingData(data, senderConn) {
 
     if (data.type === 'PASS_TURN' && isHost) {
         const p = players.find(x => x.name === data.name);
-        if (p && players[turnIndex].name === p.name && data.turnSerial === turnSerial) {
+        if (p && players[turnIndex].name === p.name) {
             addSystemLog(`${p.name} passed their turn.`);
             advanceTurn();
         }
@@ -814,26 +845,24 @@ function handleIncomingData(data, senderConn) {
     if (data.type === 'SYSTEM_LOG') addSystemLog(data.msg);
     if (data.type === 'CHAT') {
         const cleanName = sanitizeHTML(data.name);
-        const cleanMsg = sanitizeHTML(String(data.message || '').slice(0,100));
-        chatHistory.innerHTML += `<p><span class="chat-time">[${sanitizeHTML(String(data.time || ''))}]</span> <strong>${cleanName}:</strong> ${cleanMsg}</p>`;
+        const cleanMsg = sanitizeHTML(data.message);
+        chatHistory.innerHTML += `<p><span class="chat-time">[${data.time}]</span> <strong>${cleanName}:</strong> ${cleanMsg}</p>`;
         chatHistory.scrollTop = chatHistory.scrollHeight;
-        if (isHost && senderConn) clientConnections.forEach(c => { if (c.open && peerNames.has(c)) c.send(data); });
+        if (isHost && senderConn) clientConnections.forEach(c => { if (c !== senderConn) c.send(data); });
     }
 }
 
 function startMyTurn() {
     isMyTurn = true;
-    if (lastDrawTurn === turnSerial) return;
-    lastDrawTurn = turnSerial;
     addSystemLog("Your turn!");
     const me = players.find(p => p.name === currentPlayerName);
     if (!me || (me.hp <= 0 && !me.isRevivedJeremiah)) return;
     if (me.isSkipped) { broadcast({ type: 'END_TURN' }); return; }
-    broadcast({ type: 'DRAW_REQUEST', name: currentPlayerName, turnSerial });
+    broadcast({ type: 'DRAW_REQUEST', name: currentPlayerName });
 }
 
 function advanceTurn() {
-    if (!isHost || !gameStarted || endingGame) return;
+    if (!isHost) return;
     const prevPlayer = players[turnIndex];
 
     if (prevPlayer) {
@@ -848,12 +877,22 @@ function advanceTurn() {
 
     let attempts = 0;
     do {
+        // If the previous player was an owner of a resurrected Jeremiah, make Jeremiah take turn right after!
+        let currentP = players[turnIndex];
+        let jeremiahRevived = players.find(x => x.isRevivedJeremiah && x.ownerName === currentP.name && (x.hp > 0 || x.hp === 0));
+        
+        // If Jeremiah hasn't taken their turn yet right after owner, jump to Jeremiah
+        if (jeremiahRevived && turnIndex !== players.indexOf(jeremiahRevived) && attempts === 0) {
+            turnIndex = players.indexOf(jeremiahRevived);
+            break;
+        }
+
         turnIndex++;
         if (turnIndex >= players.length) turnIndex = 0;
         attempts++;
     } while (players[turnIndex].hp <= 0 && !players[turnIndex].isRevivedJeremiah && attempts < players.length);
 
-    turnSerial++; syncState();
+    syncState();
 }
 
 btnPlay.addEventListener('click', () => {
@@ -864,10 +903,36 @@ btnPlay.addEventListener('click', () => {
 
     if (card.id !== 'act_icbm' && !isMyTurn) return alert("Not your turn!");
 
-    let targetName = null;
-    if (['item_gun', 'act_hcl', 'act_naoh', 'act_icbm', 'act_67', 'act_jeremiah', 'act_boat', 'act_johnny', 'act_mult', 'act_heist', 'act_dis_one', 'item_mace'].includes(card.id)) {
-        targetName = prompt("Enter exact target player name:");
-        if (!targetName) return; 
+    const needsTarget = ['item_gun', 'item_50bmg', 'act_hcl', 'act_naoh', 'act_icbm', 'act_67', 'act_jeremiah', 'act_boat', 'act_johnny', 'act_mult', 'act_heist', 'act_dis_one', 'item_mace', 'act_martyrdom', 'chal_procrastinate', 'chal_orchestra'].includes(card.id);
+
+    if (needsTarget) {
+        isWaitingForTarget = true;
+        pendingCardToPlay = card;
+        targetSecondsLeft = 20;
+        targetPromptBanner.innerText = `Pick a player (${targetSecondsLeft}s)`;
+        targetPromptBanner.style.display = 'block';
+
+        document.querySelectorAll('.opponent-zone').forEach(el => {
+            el.style.border = '2px solid yellow';
+            el.style.boxShadow = '0 0 15px yellow';
+            el.style.cursor = 'pointer';
+        });
+        const localZone = document.getElementById('local-player-zone');
+        if (localZone) {
+            localZone.style.border = '2px solid yellow';
+            localZone.style.boxShadow = '0 0 15px yellow';
+            localZone.style.cursor = 'pointer';
+        }
+
+        targetTimer = setInterval(() => {
+            targetSecondsLeft--;
+            targetPromptBanner.innerText = `Pick a player (${targetSecondsLeft}s)`;
+            if (targetSecondsLeft <= 0) {
+                clearInterval(targetTimer);
+                finishTargetSelection(null);
+            }
+        }, 1000);
+        return;
     }
 
     let extraParam = null;
@@ -876,18 +941,61 @@ btnPlay.addEventListener('click', () => {
         if (!extraParam) return;
     }
 
+    executePlayCard(card, null, extraParam);
+});
+
+function finishTargetSelection(chosenTargetName) {
+    if (!isWaitingForTarget) return;
+    clearInterval(targetTimer);
+    isWaitingForTarget = false;
+    targetPromptBanner.style.display = 'none';
+
+    document.querySelectorAll('.opponent-zone').forEach(el => {
+        el.style.border = '';
+        el.style.boxShadow = '';
+        el.style.cursor = '';
+    });
+    const localZone = document.getElementById('local-player-zone');
+    if (localZone) {
+        localZone.style.border = '';
+        localZone.style.boxShadow = '';
+        localZone.style.cursor = '';
+    }
+
+    let targetName = chosenTargetName;
+    if (!targetName) {
+        let allEligible = players.filter(x => x.hp > 0 || x.isRevivedJeremiah);
+        let randTarget = allEligible[Math.floor(Math.random() * allEligible.length)];
+        targetName = randTarget ? randTarget.name : currentPlayerName;
+        addSystemLog(`⏰ Time expired! Randomly targeted ${targetName}.`);
+    }
+
+    let card = pendingCardToPlay;
+    pendingCardToPlay = null;
+    
+    let extraParam = null;
+    if (card.id === 'item_50bmg') {
+        extraParam = prompt("Choose .50 BMG effect: type '1' to discard card in front of target, or '2' to pull all active bullets to you:");
+    } else if (card.id === 'chal_procrastinate' || card.id === 'chal_orchestra') {
+        extraParam = prompt(`${targetName}, Challenge (${card.name}): Answer 'yes' or 'no':`)?.toLowerCase();
+    }
+
+    executePlayCard(card, targetName, extraParam);
+}
+
+function executePlayCard(card, targetName, extraParam) {
     localHand.splice(selectedCardIndex, 1);
     selectedCardIndex = null;
     renderLocalHand();
-    broadcast({ type: 'PLAY_CARD', name: currentPlayerName, turnSerial, cardId: card.id, cardName: card.name, cardType: card.type, target: targetName, extraParam: extraParam });
-});
+    broadcast({ type: 'PLAY_CARD', name: currentPlayerName, cardId: card.id, cardName: card.name, cardType: card.type, target: targetName, extraParam: extraParam });
+}
 
 btnDiscard.addEventListener('click', () => {
     if (selectedCardIndex === null || !isMyTurn) return;
     localHand.splice(selectedCardIndex, 1);
     selectedCardIndex = null;
     renderLocalHand();
-    broadcast({ type: 'DISCARD_CARD', name: currentPlayerName, turnSerial });
+    broadcast({ type: 'DISCARD_CARD', name: currentPlayerName });
 });
 
 if (btnPass) {
@@ -895,7 +1003,7 @@ if (btnPass) {
         if (!isMyTurn) return alert("Not your turn!");
         isMyTurn = false;
         selectedCardIndex = null;
-        broadcast({ type: 'PASS_TURN', name: currentPlayerName, turnSerial });
+        broadcast({ type: 'PASS_TURN', name: currentPlayerName });
     });
 }
 
@@ -927,23 +1035,38 @@ function updateOpponentsGrid() {
         
         const article = document.createElement('article');
         article.className = `opponent-zone ${isTheirTurn ? 'active-turn' : ''}`;
-        const hpDisplay = (p.hp <= 0 && !p.isRevivedJeremiah) ? 'ELIMINATED' : `${p.hp} HP`;
+        article.id = `zone-${p.name.replace(/\s+/g, '-')}`;
+        
+        article.addEventListener('click', () => {
+            if (isWaitingForTarget) {
+                finishTargetSelection(p.name);
+            }
+        });
+
+        const hpDisplay = p.isRevivedJeremiah ? '0 HP (Loyal)' : (p.hp <= 0 ? 'ELIMINATED' : `${p.hp} HP`);
         article.innerHTML = `<h3>${p.name}</h3><p class="health-badge">${hpDisplay}</p><p>Cards: ${p.handSize}</p><div>${cardsHTML} ${chemHTML}</div>`;
         opponentsGrid.appendChild(article);
     });
 
     const localZone = document.getElementById('local-player-zone');
-    if (localZone && turnP && turnP.name === currentPlayerName) localZone.classList.add('active-turn');
-    else if (localZone) localZone.classList.remove('active-turn');
+    if (localZone) {
+        localZone.onclick = () => {
+            if (isWaitingForTarget) {
+                finishTargetSelection(currentPlayerName);
+            }
+        };
+        if (turnP && turnP.name === currentPlayerName) localZone.classList.add('active-turn');
+        else localZone.classList.remove('active-turn');
+    }
 }
 
 function updateLocalStats() {
     const me = players.find(p => p.name === currentPlayerName);
     if (!me) return;
-    document.getElementById('my-hp').innerText = (me.hp <= 0 && !me.isRevivedJeremiah) ? 'ELIMINATED' : me.hp;
+    document.getElementById('my-hp').innerText = me.isRevivedJeremiah ? '0 HP (Loyal)' : (me.hp <= 0 ? 'ELIMINATED' : me.hp);
     
     let boardHTML = me.activeCards.map(c => `<span class="mini-card">${cardDatabase.find(x => x.id === c)?.name || c}</span>`).join(' ');
-    let chemHTML = me.delayedChemicals.map(ch => `<span class="mini-card" style="color:#d60047; font-weight:bold;">${ch.name} (3)</span>`).join(' ');
+    let chemHTML = me.delayedChemicals.map(ch => `<span class="mini-card" style="color:#d60047; font-weight:bold;">${ch.name} (3)</span>`).join('</u>').join(' ') || '';
     
     document.getElementById('my-active-board').innerHTML = (boardHTML || chemHTML) ? (boardHTML + ' ' + chemHTML) : `<p><em>Empty board</em></p>`;
 }
@@ -960,7 +1083,7 @@ function triggerShake(tName) {
 
 function addSystemLog(text) {
     const time = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-    logMessages.innerHTML += `<li><em>[${time}] System: ${sanitizeHTML(String(text))}</em></li>`;
+    logMessages.innerHTML += `<li><em>[${time}] System: ${text}</em></li>`;
     logMessages.scrollTop = logMessages.scrollHeight;
 }
 
