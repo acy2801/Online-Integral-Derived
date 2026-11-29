@@ -15,28 +15,28 @@
     padding: 0;
 }
 
-/* Deep Space Background with Galaxies, Planets, and Dense Faint Stars */
+/* Deep Space Background with Parallax Moving Cosmos */
 body {
     background-color: var(--bg-dark);
     background-image: 
-        /* --- Colorful Galaxy Clouds (large blurred ellipses) --- */
+        /* --- Colorful Galaxy Clouds (static) --- */
         radial-gradient(ellipse at 20% 30%, rgba(120, 30, 200, 0.12) 0%, transparent 40%),
         radial-gradient(ellipse at 80% 70%, rgba(20, 150, 200, 0.12) 0%, transparent 40%),
         radial-gradient(ellipse at 60% 10%, rgba(200, 40, 100, 0.08) 0%, transparent 35%),
         
-        /* --- Small Colorful Planets (distinct solid dots) --- */
+        /* --- Small Colorful Planets (static) --- */
         radial-gradient(circle at 15% 75%, #ff3366 0%, #ff3366 2.5px, transparent 3.5px),
         radial-gradient(circle at 85% 25%, #00f0ff 0%, #00f0ff 2px, transparent 3px),
         radial-gradient(circle at 75% 60%, #39ff14 0%, #39ff14 1.5px, transparent 2.5px),
         radial-gradient(circle at 35% 85%, #ffaa00 0%, #ffaa00 3px, transparent 4px),
         
-        /* --- Starfield Layer 1: Dense, tiny, extremely faint --- */
+        /* --- Starfield Layer 1: Dense, tiny, extremely faint (moves fastest) --- */
         radial-gradient(circle, rgba(255, 255, 255, 0.25) 0.5px, transparent 0.5px),
         
-        /* --- Starfield Layer 2: Medium density, faint --- */
+        /* --- Starfield Layer 2: Medium density, faint (moves medium) --- */
         radial-gradient(circle, rgba(255, 255, 255, 0.4) 0.8px, transparent 0.8px),
         
-        /* --- Starfield Layer 3: Sparse, slightly brighter --- */
+        /* --- Starfield Layer 3: Sparse, slightly brighter (moves slowest) --- */
         radial-gradient(circle, rgba(255, 255, 255, 0.6) 1.2px, transparent 1.2px);
 
     background-size: 
@@ -46,12 +46,8 @@ body {
         80px 80px, 
         150px 150px;
     
-    background-position: 
-        0 0, 0 0, 0 0, 
-        0 0, 0 0, 0 0, 0 0, 
-        0 0, 
-        30px 40px, 
-        70px 90px;
+    /* Animation triggers the cosmos drift */
+    animation: cosmosDrift 150s linear infinite;
 
     color: var(--text-main);
     font-family: var(--font-body);
@@ -59,8 +55,28 @@ body {
     overflow: hidden;
 }
 
+/* Keyframes for the Parallax Star Movement */
+@keyframes cosmosDrift {
+    from {
+        background-position: 
+            0 0, 0 0, 0 0, 
+            0 0, 0 0, 0 0, 0 0, 
+            0px 0px, 
+            30px 40px, 
+            70px 90px;
+    }
+    to {
+        background-position: 
+            0 0, 0 0, 0 0, 
+            0 0, 0 0, 0 0, 0 0, 
+            -4000px 4000px, 
+            -2000px 2000px, 
+            -1000px 1000px;
+    }
+}
+
 /* =========================================
-   LOBBY SCREEN
+   LOBBY SCREEN (Enlarged)
 ========================================= */
 .screen {
     width: 100%;
@@ -77,68 +93,86 @@ body {
 
 .lobby-box {
     background: rgba(20, 20, 30, 0.85);
-    padding: 40px;
+    padding: 60px; /* Increased padding */
     border: 2px solid var(--neon-blue);
-    border-radius: 12px;
-    box-shadow: 0 0 30px rgba(0, 229, 255, 0.3);
+    border-radius: 16px;
+    box-shadow: 0 0 40px rgba(0, 229, 255, 0.3);
     text-align: center;
-    width: 400px;
+    width: 650px; /* Much larger width */
+    max-width: 90vw;
     backdrop-filter: blur(5px);
 }
 
-.lobby-box h1, .lobby-box h2 {
+.lobby-box h1 {
+    font-family: var(--font-heading);
+    color: var(--neon-blue);
+    margin-bottom: 40px;
+    text-shadow: 0 0 15px var(--neon-blue);
+    font-size: 3rem; /* Scaled up title */
+}
+
+.lobby-box h2 {
     font-family: var(--font-heading);
     color: var(--neon-blue);
     margin-bottom: 30px;
     text-shadow: 0 0 10px var(--neon-blue);
+    font-size: 2.2rem;
 }
 
 .input-group {
-    margin-bottom: 20px;
+    margin-bottom: 30px;
     text-align: left;
 }
 
 .input-group label {
     display: block;
-    margin-bottom: 5px;
-    font-size: 0.9rem;
+    margin-bottom: 10px;
+    font-size: 1.1rem; /* Larger label */
     color: #aaa;
 }
 
 .input-group input {
     width: 100%;
-    padding: 10px;
+    padding: 15px; /* Larger input field */
     background: #000;
     border: 1px solid #444;
     color: white;
-    border-radius: 5px;
+    border-radius: 8px;
     font-family: var(--font-body);
+    font-size: 1.2rem; /* Larger typing text */
+}
+
+.input-group input:focus {
+    outline: none;
+    border-color: var(--neon-blue);
+    box-shadow: 0 0 10px rgba(0, 229, 255, 0.3);
 }
 
 .button-group {
     display: flex;
-    gap: 10px;
-    margin-top: 30px;
+    gap: 15px;
+    margin-top: 40px;
 }
 
 .neon-btn {
     flex: 1;
-    padding: 12px;
+    padding: 18px; /* Taller buttons */
     background: transparent;
     border: 2px solid;
     color: white;
     font-family: var(--font-heading);
     font-weight: bold;
+    font-size: 1.2rem; /* Larger button text */
     cursor: pointer;
-    border-radius: 5px;
+    border-radius: 8px;
     transition: 0.2s;
 }
 
 .neon-btn.host-btn { border-color: var(--neon-blue); text-shadow: 0 0 5px var(--neon-blue); }
-.neon-btn.host-btn:hover { background: var(--neon-blue); color: #000; box-shadow: 0 0 15px var(--neon-blue); }
+.neon-btn.host-btn:hover { background: var(--neon-blue); color: #000; box-shadow: 0 0 20px var(--neon-blue); }
 
 .neon-btn.join-btn { border-color: var(--neon-pink); text-shadow: 0 0 5px var(--neon-pink); }
-.neon-btn.join-btn:hover { background: var(--neon-pink); color: #000; box-shadow: 0 0 15px var(--neon-pink); }
+.neon-btn.join-btn:hover { background: var(--neon-pink); color: #000; box-shadow: 0 0 20px var(--neon-pink); }
 
 .neon-btn.btn-back { border-color: #777; color: #ccc; flex: 0.5; }
 .neon-btn.btn-back:hover { background: #777; color: #fff; }
@@ -146,25 +180,25 @@ body {
 .lobby-players-container {
     background: rgba(0, 0, 0, 0.5);
     border-radius: 8px;
-    padding: 15px;
-    margin-top: 20px;
+    padding: 20px;
+    margin-top: 30px;
     text-align: left;
-    min-height: 120px;
+    min-height: 150px;
 }
 .lobby-players-container h3 {
-    font-size: 0.9rem;
+    font-size: 1.1rem;
     color: #aaa;
-    margin-bottom: 10px;
+    margin-bottom: 15px;
     border-bottom: 1px solid #444;
-    padding-bottom: 5px;
+    padding-bottom: 8px;
 }
 #lobby-players-list {
     list-style: none;
     color: var(--neon-green);
     font-weight: bold;
-    font-size: 1.1rem;
+    font-size: 1.3rem; /* Larger player names in waiting room */
 }
-#lobby-players-list li { margin-bottom: 5px; }
+#lobby-players-list li { margin-bottom: 8px; }
 
 /* =========================================
    MAIN GAME LAYOUT
