@@ -5,7 +5,7 @@
     class Events {
         constructor() { this.events = new Map(); }
         on(name, fn) { const list = this.events.get(name) || []; list.push(fn); this.events.set(name, list); return this; }
-        emit(name, ...args) { for (const fn of this.events.get(name) || []) fn(...args); }
+        emit(name, ...args) { for (const fn of this.events.get(name) || []) {try {fn(...args);} catch(e) {console.error("Game event handler failed",name,e);}} }
     }
     async function request(path, body, token, signal) {
         const response = await fetch(endpoint(path), {method: body === undefined ? 'GET' : 'POST', headers: {...(body === undefined ? {} : {'Content-Type':'application/json'}), ...(token ? {'Authorization': `Bearer ${token}`} : {})}, ...(body === undefined ? {} : {body: JSON.stringify(body)}), signal, cache: 'no-store'});
@@ -20,7 +20,7 @@
     }
     class RelayPeer extends Events {
         constructor(id) {
-            super(); this.id = id; this.destroyed = false; this.connections = new Map(); this.queue = Promise.resolve(); this.abort = new AbortController();
+            super(); this.id = id; this.destroyed = false; this.connections = new Map(); this.queue = Promise.resolve(); this.sequence=0; this.cursor=0; this.abort = new AbortController();
             this.start(id);
         }
         async start(id) {
@@ -32,9 +32,15 @@
             } catch (e) { if (!this.destroyed) this.emit('error', e); }
         }
         send(path, body) {
-            const snapshot = JSON.parse(JSON.stringify(body));
-            const task = this.queue.then(() => { if (this.destroyed) throw new Error('Connection closed'); return request(path, snapshot, this.token, this.abort.signal); });
+            const snapshot = JSON.parse(JSON.stringify({...body,requestId:++this.sequence}));
+            const task = this.queue.then(() => { if (this.destroyed) throw new Error('Connection closed'); return this.retryRequest(path,snapshot); });
             this.queue = task.catch(() => {}); return task;
+        }
+        async retryRequest(path,body) {
+            for(let i=0;;i++) {
+                try {return await request(path,body,this.token,AbortSignal.any([this.abort.signal,AbortSignal.timeout(15000)]));}
+                catch(e) {if(this.destroyed || e.type || i>=3)throw e; await new Promise(r=>setTimeout(r,500*(i+1)));}
+            }
         }
         connect(id) {
             const conn = new RelayConnection(this, id); this.connections.set(id, conn);
@@ -45,9 +51,11 @@
             let failures = 0;
             while (!this.destroyed) {
                 try {
-                    const {events} = await request('poll', undefined, this.token, this.abort.signal); failures = 0;
+                    const {events} = await request('poll?after='+this.cursor, undefined, this.token, AbortSignal.any([this.abort.signal,AbortSignal.timeout(22000)])); failures = 0;
                     for (const event of events) {
                         if (this.destroyed) break;
+                        if(event.seq<=this.cursor)continue;
+                        this.cursor=event.seq;
                         let conn = this.connections.get(event.from);
                         if (event.type === 'connection') {
                             if (conn) continue;
@@ -59,8 +67,8 @@
                     }
                 } catch (e) {
                     if (this.destroyed) return;
-                    if (++failures >= 3 || e.type === 'expired') { this.emit('error', e); return; }
-                    await new Promise(resolve => setTimeout(resolve, 700));
+                    if (++failures >= 8 || e.type === 'expired') { this.emit('error', e); return; }
+                    await new Promise(resolve => setTimeout(resolve, Math.min(4000,700*failures)));
                 }
             }
         }

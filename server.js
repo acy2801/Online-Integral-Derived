@@ -10,13 +10,13 @@ const json = (res, status, value) => { if (!res.writableEnded && !res.destroyed)
 const error = (res, status, type, message) => json(res, status, {type,message});
 function push(s, event) {
     if (s.events.length >= 256) { remove(s); return; }
-    s.events.push(event);
+    s.events.push({...event,seq:++s.seq});
     if (s.waiting) flush(s);
 }
 function flush(s) {
     if (!s.waiting) return;
     const {res,timer} = s.waiting; s.waiting = null; clearTimeout(timer);
-    json(res,200,{events:s.events.splice(0)});
+    json(res,200,{events:s.events.slice()});
 }
 function unlink(a,b) {
     if (!a.links.delete(b.id)) return;
@@ -51,7 +51,7 @@ const server = http.createServer(async (req,res) => {
             if (ids.has(peerId)) return error(res,409,'unavailable-id','Room code already in use');
             if (sessions.size>=1000) return error(res,503,'network','Relay is full');
             const token=randomBytes(24).toString('hex');
-            const s={id:peerId,host,token,links:new Set(),events:[],waiting:null,last:Date.now()}; sessions.set(token,s); ids.set(peerId,s);
+            const s={id:peerId,host,token,links:new Set(),events:[],seq:0,requests:new Map(),waiting:null,last:Date.now()}; sessions.set(token,s); ids.set(peerId,s);
             return json(res,200,{id:peerId,token});
         }
         if (!route.startsWith('/api/')) return error(res,404,'not-found','Not found');
@@ -60,23 +60,27 @@ const server = http.createServer(async (req,res) => {
         s.last=Date.now();
         if (req.method==='GET' && route==='/api/poll') {
             if(s.waiting) flush(s);
-            if(s.events.length) return json(res,200,{events:s.events.splice(0)});
+            const after=Number(new URL(req.url,'http://localhost').searchParams.get('after')||0);
+            if(Number.isSafeInteger(after)&&after>=0&&after<=s.seq)s.events=s.events.filter(e=>e.seq>after);
+            if(s.events.length) return json(res,200,{events:s.events.slice()});
             const timer=setTimeout(()=>flush(s),12000); s.waiting={res,timer};
             res.on('close',()=>{if(s.waiting?.res===res){clearTimeout(timer);s.waiting=null;}}); return;
         }
         if(req.method!=='POST') return error(res,405,'invalid','Unsupported method');
         const input=await body(req);
         if(!sessions.has(s.token)) return error(res,401,'expired','Session expired');
+        if(Number.isSafeInteger(input.requestId)&&s.requests.has(input.requestId))return json(res,200,{});
+        const remember=()=>{if(Number.isSafeInteger(input.requestId)){s.requests.set(input.requestId,true);if(s.requests.size>512)s.requests.delete(s.requests.keys().next().value);}};
         if(route==='/api/leave') {remove(s);return json(res,200,{});}
         const target=ids.get(input.to);
         if(route==='/api/connect') {
             if(s.host || !target?.host || target===s) return error(res,404,'peer-unavailable','Room not found. Ask the host to create it first.');
             if(s.links.size || target.links.size>=5) return error(res,409,'room-full','Room is full or already connected');
-            s.links.add(target.id);target.links.add(s.id);push(target,{type:'connection',from:s.id});push(s,{type:'open',from:target.id});return json(res,200,{});
+            s.links.add(target.id);target.links.add(s.id);push(target,{type:'connection',from:s.id});push(s,{type:'open',from:target.id});remember();return json(res,200,{});
         }
         if(!target || !s.links.has(target.id)) return error(res,404,'peer-unavailable','Other player disconnected');
-        if(route==='/api/send') {if(!input.data || typeof input.data!=='object')return error(res,400,'invalid','Invalid data');push(target,{type:'data',from:s.id,data:input.data});return json(res,200,{});}
-        if(route==='/api/disconnect') {unlink(s,target);return json(res,200,{});}
+        if(route==='/api/send') {if(!input.data || typeof input.data!=='object')return error(res,400,'invalid','Invalid data');push(target,{type:'data',from:s.id,data:input.data});remember();return json(res,200,{});}
+        if(route==='/api/disconnect') {unlink(s,target);remember();return json(res,200,{});}
         return error(res,404,'not-found','Not found');
     } catch(e) {error(res,400,'invalid',e.message);}
 });
