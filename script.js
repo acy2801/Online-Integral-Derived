@@ -37,29 +37,32 @@ const cardDatabase = [
     { id: 'item_bullet', name: 'Bullet', type: 'Item', text: 'Take another turn (draw & play). Can shoot with Gun for 4 DMG.' },
     { id: 'item_potato', name: 'Potato', type: 'Item', text: 'Place. After 3 turns, heal 5 HP.' },
     { id: 'item_benzene', name: 'Benzene', type: 'Reaction', text: 'Discard when taking damage to heal 1 HP.' },
-    { id: 'item_armor', name: 'Armor Class', type: 'Item', text: 'Place. Negates damage of 2 or less. (2 uses)' },
+    { id: 'item_armor', name: 'Armor Class', type: 'Item', text: 'Place. Negates damage of 2 or less. (2 uses).' },
     { id: 'act_line', name: 'The Line', type: 'Action', text: 'Deal 1 damage to EVERY player.' },
     { id: 'act_67', name: '67', type: 'Action', text: 'Target HP becomes 6. Your HP becomes 7.' },
     { id: 'act_boat', name: 'Boat of Shame', type: 'Action', text: 'Target speaks in Park terms or loses 2 HP.' },
     { id: 'act_compass', name: 'The Lost Compass', type: 'Action', text: 'Shuffle all placed cards.' },
     { id: 'act_hcl', name: 'HCl', type: 'Action', text: 'Place in front of target. Deal 3 DMG at end of their turn.' },
     { id: 'act_naoh', name: 'NaOH', type: 'Action', text: 'Place in front of target. Deal 3 DMG at end of their turn.' },
-    { id: 'act_jeremiah', name: 'Jeremiah', type: 'Action', text: 'Revive dead player, draw 2. Takes turn after owner, cannot win/lose.' },
-    { id: 'act_dumpster', name: 'Dumpster Dive', type: 'Action', text: 'Choose a card from the top 10 of the discard pile into your hand.' },
+    { id: 'act_jeremiah', name: 'Jeremiah', type: 'Action', text: 'Revive dead player, draw 2. Takes turn after owner.' },
+    { id: 'act_dumpster', name: 'Dumpster Dive', type: 'Action', text: 'Take a card from top 10 of discard pile.' },
+    { id: 'act_domain_exp', name: 'Domain Expansion', type: 'Action', text: 'Passive hand: If held when you die, revive with 5 HP & draw 2.' },
+    { id: 'act_range_exp', name: 'Range Expansion', type: 'Action', text: 'Passive hand: If held when you die, everyone else takes 2 DMG.' },
+    { id: 'act_martyrdom', name: 'Martyrdom', type: 'Action', text: 'If you lose to someone, the attacker takes damage as well.' },
+    { id: 'act_heist', name: 'Ultimate Taank Table Heist', type: 'Action', text: 'Steal all cards in front of another player.' },
+    { id: 'item_memosprite', name: 'Memosprite', type: 'Item', text: '3 HP mini-bot companion that randomly plays actions.' },
+    { id: 'act_reality_check', name: 'Reality Check', type: 'Action', text: 'Deletes all DE, RE, Memosprite, and Monodrama cards everywhere.' },
+    { id: 'act_gofish', name: 'Go Fish', type: 'Action', text: 'Type a card name. If another player has it, steal it.' },
+    { id: 'act_dis_one', name: 'Card (Dis +1)', type: 'Action', text: 'Discard a card from someone\'s hand.' },
+    { id: 'item_mace', name: 'Mace', type: 'Item', text: 'If you have more cards than target, deal 4 DMG & discard down.' },
     { id: 'act_johnny', name: 'Johnny', type: 'Action', text: 'Target takes 1 damage per turn for 4 turns.' },
     { id: 'act_mult', name: '2x MULT', type: 'Action', text: 'Target takes double damage for 1 turn.' },
     { id: 'act_icbm', name: 'ICBM', type: 'Action', text: 'Play ANYTIME. Deal 5 damage to target. Discard whole hand.' },
-    { id: 'act_domain', name: 'Domain Expansion', type: 'Action', text: 'Gain 3 HP.' },
-    { id: 'chal_procrastinate', name: 'Procrastination', type: 'Challenge', text: 'Do annotations? If No: Take 3 damage.' },
+    { id: 'act_domain', name: 'Domain Expansion (Heal)', type: 'Action', text: 'Gain 3 HP.' },
     { id: 'rx_nuhuh', name: 'Nuh Uh', type: 'Reaction', text: 'Negate any card effect.' },
     { id: 'rx_freespeech', name: 'Free Speech', type: 'Reaction', text: 'Exempt from rehab/shame.' },
     { id: 'rx_breach', name: 'Breach', type: 'Item', text: 'Attacks pierce Armor & cannot be negated.' },
-    { id: 'rx_eval', name: 'Evaluate The Extent', type: 'Action', text: 'Discard current active Event.' },
-    { id: 'trap_heal', name: 'Trap: False Hope', type: 'Trap', text: 'If someone heals, lose 3 HP.' },
-    { id: 'trap_draw', name: 'Trap: Overstock', type: 'Trap', text: 'If someone draws, lose 3 HP.' },
-    { id: 'curse_berserk', name: 'Curse: Berserker', type: 'Curse', text: 'Double damage dealt and taken.' },
-    { id: 'curse_blind', name: 'Curse: Blindness', type: 'Curse', text: 'Draw 2, Play 2, cards hidden.' },
-    { id: 'curse_sloth', name: 'Curse: Sloth', type: 'Curse', text: 'Attacks take 1 turn to hit.' }
+    { id: 'curse_berserk', name: 'Curse: Berserker', type: 'Curse', text: 'Double damage dealt and taken.' }
 ];
 
 const eventDatabase = [
@@ -208,7 +211,8 @@ function createPlayer(name) {
     return { 
         name: name, hp: 10, handSize: 0, activeCards: [], isSkipped: false, 
         cardsPlayedThisTurn: 0, delayedAttacks: [], delayedChemicals: [], 
-        isRevivedJeremiah: false, extraTurnPending: false,
+        isRevivedJeremiah: false, extraTurnPending: false, hasMartyrdom: false,
+        memospriteHp: 0,
         status: { armor: 0, doubleDmg: false, johnny: 0, potato: 0 }
     };
 }
@@ -256,9 +260,20 @@ function initializeGameHost() {
     addCards('act_naoh', 3);
     addCards('act_jeremiah', 2);
     addCards('act_dumpster', 3);
+    addCards('act_domain_exp', 2);
+    addCards('act_range_exp', 2);
+    addCards('act_martyrdom', 2);
+    addCards('act_heist', 2);
+    addCards('item_memosprite', 2);
+    addCards('act_reality_check', 2);
+    addCards('act_gofish', 2);
+    addCards('act_dis_one', 2);
+    addCards('item_mace', 2);
 
     cardDatabase.forEach(c => { 
-        if (!['item_gun','item_bullet','item_benzene','act_hcl','act_naoh','act_jeremiah','act_dumpster'].includes(c.id)) addCards(c.id, 1); 
+        if (!['item_gun','item_bullet','item_benzene','act_hcl','act_naoh','act_jeremiah','act_dumpster','act_domain_exp','act_range_exp','act_martyrdom','act_heist','item_memosprite','act_reality_check','act_gofish','act_dis_one','item_mace'].includes(c.id)) {
+            addCards(c.id, 1); 
+        }
     });
     
     mainDeck = mainDeck.sort(() => Math.random() - 0.5); 
@@ -272,6 +287,8 @@ function initializeGameHost() {
         p.delayedChemicals = [];
         p.isRevivedJeremiah = false;
         p.extraTurnPending = false;
+        p.hasMartyrdom = false;
+        p.memospriteHp = 0;
         if (isSinglePlayer && p.name !== currentPlayerName) {
             botHands[p.name] = [mainDeck.pop(), mainDeck.pop()];
             p.handSize = 2;
@@ -323,13 +340,50 @@ function syncState() {
     });
 }
 
-function checkEliminations() {
+function checkEliminations(attacker = null) {
     players.forEach(p => {
         if (p.hp <= 0 && p.hp !== 'ELIMINATED' && !p.isRevivedJeremiah) {
+            // Check Hand Passives for Domain Expansion or Range Expansion
+            let handToCheck = (p.name === currentPlayerName) ? localHand : (isSinglePlayer && botHands[p.name] ? botHands[p.name] : []);
+            
+            let hasDE = handToCheck.some(c => c.id === 'act_domain_exp');
+            let hasRE = handToCheck.some(c => c.id === 'act_range_exp');
+
+            if (hasDE) {
+                p.hp = 5;
+                p.isRevivedJeremiah = true;
+                // Remove DE from hand
+                let deIndex = handToCheck.findIndex(c => c.id === 'act_domain_exp');
+                if (deIndex > -1) {
+                    if (p.name === currentPlayerName) { localHand.splice(deIndex, 1); renderLocalHand(); }
+                    else { botHands[p.name].splice(deIndex, 1); p.handSize--; }
+                }
+                addSystemLog(`🌀 Domain Expansion triggered in hand! ${p.name} revives with 5 HP and draws 2 cards!`);
+                drawCardForHostPlayer(p.name, 2);
+                return;
+            }
+
+            if (hasRE) {
+                let reIndex = handToCheck.findIndex(c => c.id === 'act_range_exp');
+                if (reIndex > -1) {
+                    if (p.name === currentPlayerName) { localHand.splice(reIndex, 1); renderLocalHand(); }
+                    else { botHands[p.name].splice(reIndex, 1); p.handSize--; }
+                }
+                addSystemLog(`💥 Range Expansion triggered from ${p.name}'s hand upon death! Dealing 2 DMG to all others!`);
+                players.forEach(other => { if (other.name !== p.name) dealDamage(other, 2, null); });
+            }
+
             p.hp = 0;
             addSystemLog(`☠️ ${p.name} has been eliminated from the mission!`);
+
+            // Handle Martyrdom check
+            if (p.hasMartyrdom && attacker && attacker.name !== p.name) {
+                addSystemLog(`⚡ Martyrdom triggered! ${attacker.name} also takes lethal damage from ${p.name}!`);
+                dealDamage(attacker, 10, null);
+            }
         }
     });
+
     const activePlayers = players.filter(p => p.hp > 0 && !p.isRevivedJeremiah);
     if (activePlayers.length === 1) {
         addSystemLog(`🏆 MISSION ACCOMPLISHED! ${activePlayers[0].name} wins the game!`);
@@ -362,15 +416,17 @@ function dealDamage(target, amount, source) {
 
     target.hp = Math.max(0, target.hp - finalDmg);
     broadcast({ type: 'TRIGGER_SHAKE', targetName: target.name });
-    checkEliminations();
+    checkEliminations(source);
 }
 
-function processCardEffect(p, cardId, targetName) {
+function processCardEffect(p, cardId, targetName, extraParam = null) {
     const target = targetName ? players.find(x => x.name === targetName) : (players.find(x => x.name !== p.name && x.hp > 0) || p);
     const cardData = cardDatabase.find(c => c.id === cardId);
-    if (cardData && cardId !== 'act_dumpster') discardPile.push(cardData);
+    if (cardData && !['act_dumpster','act_gofish','act_dis_one'].includes(cardId)) discardPile.push(cardData);
 
-    if (['Item', 'Curse', 'Trap'].includes(cardData?.type) && cardId !== 'rx_breach') p.activeCards.push(cardId);
+    if (['Item', 'Curse', 'Trap'].includes(cardData?.type) && cardId !== 'rx_breach' && cardId !== 'item_memosprite' && cardId !== 'item_mace') {
+        p.activeCards.push(cardId);
+    }
     if (cardId === 'rx_breach') p.activeCards.push(cardId);
     if (cardId === 'item_armor') p.status.armor = 2;
 
@@ -404,23 +460,15 @@ function processCardEffect(p, cardId, targetName) {
             break;
         case 'act_dumpster':
             if (discardPile.length > 0) {
-                // Take from top 10 of discard pile
                 let top10 = discardPile.slice(-10);
                 let chosenCard = top10[Math.floor(Math.random() * top10.length)];
-                // Remove from discard pile
                 let idx = discardPile.indexOf(chosenCard);
                 if (idx > -1) discardPile.splice(idx, 1);
                 
-                addSystemLog(`♻️ ${p.name} dumpster dived and retrieved ${chosenCard.name} from the discard pile!`);
-                
-                if (p.name === currentPlayerName) {
-                    localHand.push(chosenCard);
-                    renderLocalHand();
-                } else if (isSinglePlayer && botHands[p.name]) {
-                    botHands[p.name].push(chosenCard);
-                } else {
-                    broadcast({ type: 'RECEIVE_CARD', card: chosenCard, target: p.name });
-                }
+                addSystemLog(`♻️ ${p.name} dumpster dived and retrieved ${chosenCard.name}!`);
+                if (p.name === currentPlayerName) { localHand.push(chosenCard); renderLocalHand(); }
+                else if (isSinglePlayer && botHands[p.name]) { botHands[p.name].push(chosenCard); }
+                else { broadcast({ type: 'RECEIVE_CARD', card: chosenCard, target: p.name }); }
             } else {
                 addSystemLog(`${p.name} dumpster dived, but the discard pile was empty!`);
             }
@@ -429,10 +477,92 @@ function processCardEffect(p, cardId, targetName) {
             if (target && target.hp <= 0) {
                 target.hp = 5; 
                 target.isRevivedJeremiah = true;
-                addSystemLog(`✨ Jeremiah card played by ${p.name}! ${target.name} has been revived and draws 2 cards!`);
+                addSystemLog(`✨ Jeremiah played by ${p.name}! ${target.name} revived with 5 HP & draws 2!`);
                 drawCardForHostPlayer(target.name, 2);
             } else {
                 addSystemLog(`${p.name} played Jeremiah, but target was not dead! Wasted.`);
+            }
+            break;
+        case 'act_martyrdom':
+            p.hasMartyrdom = true;
+            addSystemLog(`⚠️ ${p.name} activated Martyrdom! If they die, their killer dies too.`);
+            break;
+        case 'act_heist':
+            if (target && target.activeCards.length > 0) {
+                let stolen = target.activeCards;
+                target.activeCards = [];
+                p.activeCards = p.activeCards.concat(stolen);
+                addSystemLog(`🦹 Taank Table Heist! ${p.name} stole all active cards from ${target.name}!`);
+            } else {
+                addSystemLog(`${p.name} attempted a heist, but ${target.name} had no active cards!`);
+            }
+            break;
+        case 'item_memosprite':
+            p.memospriteHp = 3;
+            p.activeCards.push('item_memosprite');
+            addSystemLog(`🤖 Memosprite summoned with 3 HP for ${p.name}!`);
+            break;
+        case 'act_reality_check':
+            addSystemLog(`🛑 REALITY CHECK! All Domain Expansions, Range Expansions, Memosprites, and Monodramas wiped!`);
+            players.forEach(pl => {
+                pl.activeCards = pl.activeCards.filter(c => c !== 'item_memosprite');
+            });
+            break;
+        case 'act_gofish':
+            let cardNameQuery = extraParam ? extraParam.toLowerCase() : prompt("Type exact card name to fish for:")?.toLowerCase();
+            if (cardNameQuery) {
+                let foundCard = null;
+                let victim = null;
+                players.forEach(pl => {
+                    if (pl.name !== p.name) {
+                        let h = (pl.name === currentPlayerName) ? localHand : (isSinglePlayer && botHands[pl.name] ? botHands[pl.name] : []);
+                        let cardMatchIdx = h.findIndex(c => c.name.toLowerCase() === cardNameQuery);
+                        if (cardMatchIdx > -1) {
+                            foundCard = h.splice(cardMatchIdx, 1)[0];
+                            pl.handSize--;
+                            victim = pl;
+                        }
+                    }
+                });
+                if (foundCard && victim) {
+                    addSystemLog(`🎣 Go Fish successful! ${p.name} stole ${foundCard.name} from ${victim.name}!`);
+                    if (p.name === currentPlayerName) { localHand.push(foundCard); renderLocalHand(); }
+                    else if (isSinglePlayer && botHands[p.name]) { botHands[p.name].push(foundCard); }
+                    else { broadcast({ type: 'RECEIVE_CARD', card: foundCard, target: p.name }); }
+                } else {
+                    addSystemLog(`🎣 Go Fish! Nobody had "${cardNameQuery}".`);
+                }
+            }
+            break;
+        case 'act_dis_one':
+            if (target && target.name !== p.name) {
+                let victimHand = (target.name === currentPlayerName) ? localHand : (isSinglePlayer && botHands[target.name] ? botHands[target.name] : []);
+                if (victimHand.length > 0) {
+                    let discCard = victimHand.splice(Math.floor(Math.random() * victimHand.length), 1)[0];
+                    target.handSize--;
+                    discardPile.push(discCard);
+                    addSystemLog(`🗑️ Card (Dis +1): ${p.name} forced ${target.name} to discard ${discCard.name}!`);
+                    if (target.name === currentPlayerName) renderLocalHand();
+                }
+            }
+            break;
+        case 'item_mace':
+            if (target && target.name !== p.name) {
+                let myHandCount = (p.name === currentPlayerName) ? localHand.length : (isSinglePlayer && botHands[p.name] ? botHands[p.name].length : p.handSize);
+                if (myHandCount > target.handSize) {
+                    addSystemLog(`🔨 Mace strike! ${p.name} deals 4 damage to ${target.name} and discards down!`);
+                    dealDamage(target, 4, p);
+                    // Discard hand down to target's hand size
+                    let handRef = (p.name === currentPlayerName) ? localHand : (isSinglePlayer && botHands[p.name] ? botHands[p.name] : null);
+                    while (handRef && handRef.length > target.handSize) {
+                        let discarded = handRef.pop();
+                        discardPile.push(discarded);
+                        p.handSize--;
+                    }
+                    if (p.name === currentPlayerName) renderLocalHand();
+                } else {
+                    addSystemLog(`${p.name} tried using Mace, but didn't have more cards than ${target.name}.`);
+                }
             }
             break;
         case 'act_line': players.forEach(t => dealDamage(t, 1, p)); break;
@@ -440,12 +570,8 @@ function processCardEffect(p, cardId, targetName) {
             if(target) {
                 addSystemLog(`🚀 ICBM LAUNCHED! ${p.name} hits ${target.name} for 5 DMG and discards hand!`);
                 dealDamage(target, 5, p);
-                if (p.name === currentPlayerName) {
-                    localHand = [];
-                    renderLocalHand();
-                } else {
-                    p.handSize = 0;
-                }
+                if (p.name === currentPlayerName) { localHand = []; renderLocalHand(); }
+                else { p.handSize = 0; }
             }
             break;
         case 'act_domain': p.hp = Math.min(10, p.hp + 3); break;
@@ -552,7 +678,7 @@ function handleIncomingData(data, senderConn) {
         p.handSize--;
         addSystemLog(`${data.name} played ${data.cardName}`);
         document.getElementById('top-discard-card').innerHTML = `<h4>${data.cardName}</h4>`;
-        processCardEffect(p, data.cardId, data.target);
+        processCardEffect(p, data.cardId, data.target, data.extraParam);
         syncState();
 
         if (data.cardId !== 'act_icbm' && currentTurnPlayer.name === p.name) {
@@ -633,16 +759,21 @@ btnPlay.addEventListener('click', () => {
     if (card.id !== 'act_icbm' && !isMyTurn) return alert("Not your turn!");
 
     let targetName = null;
-    // Reincorporated target prompts for cards that target opponents/players
-    if (['act_hcl', 'act_naoh', 'act_icbm', 'act_67', 'act_jeremiah', 'act_boat', 'act_johnny', 'act_mult'].includes(card.id)) {
+    if (['act_hcl', 'act_naoh', 'act_icbm', 'act_67', 'act_jeremiah', 'act_boat', 'act_johnny', 'act_mult', 'act_heist', 'act_dis_one', 'item_mace'].includes(card.id)) {
         targetName = prompt("Enter exact target player name:");
         if (!targetName) return; 
+    }
+
+    let extraParam = null;
+    if (card.id === 'act_gofish') {
+        extraParam = prompt("Type the exact card name you want to fish for:");
+        if (!extraParam) return;
     }
 
     localHand.splice(selectedCardIndex, 1);
     selectedCardIndex = null;
     renderLocalHand();
-    broadcast({ type: 'PLAY_CARD', name: currentPlayerName, cardId: card.id, cardName: card.name, cardType: card.type, target: targetName });
+    broadcast({ type: 'PLAY_CARD', name: currentPlayerName, cardId: card.id, cardName: card.name, cardType: card.type, target: targetName, extraParam: extraParam });
 });
 
 btnDiscard.addEventListener('click', () => {
@@ -675,7 +806,7 @@ function updateOpponentsGrid() {
 
     players.forEach(p => {
         if (p.name === currentPlayerName) return; 
-        const cardsHTML = p.activeCards.map(c => `<span class="mini-card">${cardDatabase.find(db => db.id === c).name}</span>`).join('');
+        const cardsHTML = p.activeCards.map(c => `<span class="mini-card">${cardDatabase.find(db => db.id === c)?.name || c}</span>`).join('');
         const chemHTML = p.delayedChemicals.map(ch => `<span class="mini-card" style="color:#d60047; font-weight:bold;">${ch.name} (3)</span>`).join('');
         const isTheirTurn = turnP && turnP.name === p.name;
         
@@ -696,7 +827,7 @@ function updateLocalStats() {
     if (!me) return;
     document.getElementById('my-hp').innerText = (me.hp <= 0 && !me.isRevivedJeremiah) ? 'ELIMINATED' : me.hp;
     
-    let boardHTML = me.activeCards.map(c => `<span class="mini-card">${cardDatabase.find(x => x.id === c).name}</span>`).join(' ');
+    let boardHTML = me.activeCards.map(c => `<span class="mini-card">${cardDatabase.find(x => x.id === c)?.name || c}</span>`).join(' ');
     let chemHTML = me.delayedChemicals.map(ch => `<span class="mini-card" style="color:#d60047; font-weight:bold;">${ch.name} (3)</span>`).join(' ');
     
     document.getElementById('my-active-board').innerHTML = (boardHTML || chemHTML) ? (boardHTML + ' ' + chemHTML) : `<p><em>Empty board</em></p>`;
