@@ -6,7 +6,7 @@
     <title>Integral Derived </title>
     <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Roboto:wght@300;400;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="style.css">
-    <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
+
 </head>
 <body>
 
@@ -52,6 +52,8 @@
                 </div>
             </div>
 
+            <p id="connection-status" role="status" aria-live="polite" style="display:none; margin:12px 0; overflow-wrap:anywhere;"></p>
+
             <div id="view-waiting" style="display: none;">
                 <h2 id="lobby-room-title">Room: ---</h2>
                 <p id="lobby-waiting-msg" style="display:none; color:var(--neon-green); margin-bottom:15px;">Waiting for host to start...</p>
@@ -63,6 +65,7 @@
                 
                 <div class="button-group">
                     <button id="btn-start-game" class="neon-btn host-btn" style="display:none; width:100%;">LAUNCH MISSION</button>
+                    <button id="btn-leave-room" class="neon-btn" style="width:100%;">Leave Room</button>
                 </div>
             </div>
 
@@ -126,6 +129,7 @@
 
     </div>
 
-    <script src="script.js"></script>
+    <script src="network.js?v=2"></script>
+    <script src="script.js?v=2"></script>
 </body>
 </html>

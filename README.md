@@ -1,12 +1,21 @@
-# Integral Derived — multiplayer repair v1
+# Integral Derived — multiplayer connection repair v2
 
-Replace index.html, script.js and style.css in the existing GitHub Pages repository root. Commit to the branch that Pages publishes and wait for a successful deployment. All players must refresh to the new build. Create a room with a 1–10 character code (letters, digits, hyphens), then join with that same code and distinct names. The host can launch with 2–6 humans. Solo play includes two bots. Keep the host's browser open.
+## Option A: existing GitHub Pages site (quick update)
+Replace `index.html`, `script.js`, `style.css` and **add `network.js`** in the existing repository root. Commit to the branch Pages publishes. Once deployed, all players must refresh. Both players must open the same updated website, use different names, and the host must create the lobby before guests join. Room codes use 1–10 letters, digits or hyphens (case-insensitive). This option still relies on public PeerJS signaling and WebRTC; a restricted network or service outage may prevent a direct connection. The connection now times out and reports errors instead of hanging indefinitely.
 
-## Scope
-- PeerJS 1.5.2; no separate custom server. Depends on the CDN, PeerJS signaling and WebRTC connectivity. Some restrictive networks need TURN or a server-based alternative. No host migration or reconnect/resume. A disconnected guest forfeits; host loss ends the session.
-- Host owns the deck, private hands, current turn and HP. Guests submit actions associated with their connection identity; the host checks ownership, turn tokens and targets. Host can still tamper with its own state (not a trusted server).
-- 15 supported card definitions in the active deck. Other original definitions are retained in script.js but not dealt: Benzene, Boat of Shame, Lost Compass, Procrastination, Nuh Uh, Free Speech, Evaluate The Extent, False Hope, Overstock, Blindness. Events are disabled until rules/UI are implemented. This avoids silently playing inert cards.
-- Rule decisions: 10 HP maximum, one action per turn (play, discard or pass), two starting cards and one draw per turn, Bullet grants another action/turn without Gun, ICBM can be played outside one's turn, delayed effects resolve at end of affected player's turn, reshuffle discarded cards when deck runs out. These are provisional interpretations; confirm them with the original designer. No competitive anti-cheat guarantee.
+## Option B: relay-hosted multiplayer (recommended if Pages connections fail)
+The included Node HTTP relay avoids WebRTC, PeerJS and its external signaling service. No npm dependencies are required. Use Node.js 22 or another supported release (at least 18).
 
-## Verification
-Node syntax and a 3-client simulated protocol test passed (turn synchronization, private hands, wrong-turn action rejection, draw/discard, ICBM in/out of turn, chat, elimination/winner). Real browser navigation in the test environment was blocked by administrator policy, so actual PeerJS/WebRTC connection and mobile appearance remain unverified. Test with two real devices on the published HTTPS site, then try different networks.
+Local test on one computer:
+1. Extract the ZIP, open the folder containing package.json, and open a terminal there.
+2. Run `npm start` (or `node server.js`).
+3. Open http://localhost:3000 in two tabs, or separate browser windows.
+4. Create a lobby in one tab, join in the other with the same code and a different name. Launch Mission once both appear.
+
+For friends on the internet, deploy the entire repository as one Node web service (not GitHub Pages). On a Node-compatible host such as Render, connect the repo, select Node runtime, use `npm install` as build command and `npm start` as start command. Use a single running service instance and share its public HTTPS URL with all players. Do not mix the GitHub Pages URL and relay URL: their rooms are separate. Hosting plans, fees and availability vary. The server uses the hosting platform's PORT environment variable automatically. No separate public relay URL configuration is needed because the page and API are served together.
+
+## Changes and limits
+- Connection progress, 25-second timeout, retry after failure, missing room and duplicate name handling, lobby confirmation, leave room, cleanup of stale connections and minimum two human players.
+- Fixed initial guest hands, turn index and draw synchronization, and private delivery of newly drawn cards; guest chat reaches all participants. No intended changes to card definitions or balancing.
+- Existing card-effect logic is not fully audited. Some card effects may still behave incorrectly with remote hands, and this is not a competitive anti-cheat implementation. Host owns game state. A disconnect during a match ends the session rather than resuming it. Relay sessions are in memory and disappear if the server restarts. Uncleanly closed sessions expire after inactivity. Use this for small private playtests, not as a hardened public production service.
+- Verification: Node syntax checks and an actual local HTTP relay with three isolated game-script VM clients passed missing-room retry, duplicate rejection, lobby updates, initial hands, turn cycle, chat and host disconnect. Real browser navigation was blocked by the test environment; direct PeerJS and live deployed multiplayer remain unverified.
